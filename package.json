@@ -1,0 +1,16 @@
+{
+  "name": "brokedown",
+  "private": true,
+  "version": "0.1.0",
+  "description": "BrokeDown - an online multiplayer property trading board game",
+  "workspaces": [
+    "shared"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
