@@ -1,0 +1,135 @@
+import { Dices, DoorOpen, Hourglass, Newspaper, SkipForward, Timer } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { JAIL_FINE, activeEffects, availableCash, isFinalRounds, type GameView } from '@brokedown/shared';
+import { api } from '../net/store';
+import { money } from '../lib/format';
+import { Button } from '../ui/Button';
+import { Logo } from '../ui/Logo';
+import { secondsLeft, useServerNow } from '../ui/useNow';
+import { Die } from './Dice';
+import { asState, playerById } from './helpers';
+
+function useNewsFlash(view: GameView) {
+  const [visibleSerial, setVisibleSerial] = useState<number | null>(null);
+  const serial = view.news?.serial ?? null;
+  useEffect(() => {
+    if (serial === null) return;
+    setVisibleSerial(serial);
+    const t = window.setTimeout(() => setVisibleSerial((s) => (s === serial ? null : s)), 7000);
+    return () => window.clearTimeout(t);
+  }, [serial]);
+  return visibleSerial !== null && visibleSerial === serial ? view.news : null;
+}
+
+export function CenterPanel({ view }: { view: GameView }) {
+  const now = useServerNow(250, !!view.deadline);
+  const me = playerById(view, view.you);
+  const current = playerById(view, view.turn.playerId);
+  const isMyTurn = view.turn.playerId === view.you && me?.status === 'active';
+  const blocked = !!view.pending || !!view.auction || view.debts.length > 0;
+  const news = useNewsFlash(view);
+  const effects = activeEffects(asState(view)).filter((e) => !e.label.startsWith('Double Rent') && !e.label.startsWith('Haunted'));
+  const final = isFinalRounds(asState(view));
+  const dl = view.deadline;
+  const timeLeft = dl ? secondsLeft(dl.at, now) : null;
+  const dice = view.turn.lastDice;
+
+  let waiting: string | null = null;
+  if (view.auction) waiting = 'Auction in progress';
+  else if (view.pending && view.pending.playerId !== view.you) waiting = `${playerById(view, view.pending.playerId)?.name ?? 'Someone'} is deciding…`;
+  else if (view.debts.length > 0 && !view.debts.some((d) => d.debtorId === view.you)) {
+    const debtor = playerById(view, view.debts[0]?.debtorId);
+    waiting = `${debtor?.name ?? 'Someone'} is in debt and raising cash…`;
+  }
+
+  return (
+    <div className="flex h-full flex-col items-center justify-between gap-2 bg-[radial-gradient(ellipse_at_center,rgba(34,197,94,0.07),transparent_70%)] p-[3%] text-center">
+      {/* Header */}
+      <div className="flex w-full items-center justify-between gap-2 text-[clamp(10px,1.3vw,13px)]">
+        <span className="rounded-full border border-line bg-panel/80 px-2.5 py-1 font-semibold text-muted">
+          Round <span className="text-ink tabular">{view.round}</span>
+          {view.settings.maxRounds > 0 && <span className="tabular"> / {view.settings.maxRounds}</span>}
+        </span>
+        {final && view.phase === 'playing' && <span className="animate-pulse rounded-full bg-danger/20 px-2.5 py-1 font-bold uppercase tracking-wider text-[#fda4af]">Final rounds</span>}
+        <span className="hidden rounded-full border border-line bg-panel/80 px-2.5 py-1 font-semibold text-muted sm:inline">
+          Stock <span className="text-ink tabular">{money(view.stock.price)}</span>
+        </span>
+      </div>
+
+      {/* Middle */}
+      <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center gap-[4%]">
+        {news ? (
+          <div key={news.serial} className="w-full max-w-[min(92%,420px)] animate-pop rounded-2xl border border-[#60a5fa]/40 bg-[#0b1a33]/95 p-[4%] text-left shadow-xl">
+            <div className="mb-1 flex items-center gap-2 text-[clamp(9px,1.1vw,12px)] font-bold uppercase tracking-wider text-[#93c5fd]">
+              <Newspaper size={14} /> World News
+            </div>
+            <div className="font-display text-[clamp(13px,2vw,20px)] font-bold leading-tight">{news.title}</div>
+            <div className="mt-1 text-[clamp(10px,1.35vw,14px)] leading-snug text-ink/85">{news.text}</div>
+          </div>
+        ) : (
+          <>
+            <div className="hidden opacity-90 sm:block">
+              <Logo size="md" />
+            </div>
+            {dice && (
+              <div className="flex items-center gap-[clamp(6px,1.2vw,14px)]">
+                <Die value={dice[0]} rollKey={`${view.turnNumber}-${view.version}-a-${dice.join('')}`} size={44} />
+                <Die value={dice[1]} rollKey={`${view.turnNumber}-${view.version}-b-${dice.join('')}`} size={44} />
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Turn line */}
+        {current && view.phase === 'playing' && (
+          <div className="flex items-center gap-2 text-[clamp(11px,1.5vw,15px)]">
+            <span className="h-3 w-3 rounded-full ring-2 ring-white/40" style={{ background: current.color }} />
+            <span className="font-semibold">{isMyTurn ? 'Your turn' : `${current.name}'s turn`}</span>
+            {timeLeft !== null && (
+              <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular ${timeLeft <= 5 ? 'bg-danger/20 text-[#fda4af]' : 'bg-white/5 text-muted'}`}>
+                <Timer size={12} /> {timeLeft}s
+              </span>
+            )}
+          </div>
+        )}
+
+        {/* Actions */}
+        {isMyTurn && !blocked && me && (
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {view.turn.stage === 'preRoll' && me.jailed && (
+              <Button variant="gold" icon={<DoorOpen size={16} />} disabled={availableCash(asState(view), me.id) < JAIL_FINE} onClick={() => void api.act({ type: 'payJailFine' })}>
+                Pay {money(JAIL_FINE)}
+              </Button>
+            )}
+            {view.turn.stage === 'preRoll' && (
+              <Button variant="primary" size="lg" icon={<Dices size={18} />} onClick={() => void api.act({ type: 'roll' })}>
+                {me.jailed ? 'Roll for doubles' : view.turn.doublesCount > 0 ? 'Roll again' : view.turn.luckyDice ? 'Roll (Lucky Dice)' : 'Roll dice'}
+              </Button>
+            )}
+            {view.turn.stage === 'postRoll' && (
+              <Button variant="secondary" size="lg" icon={<SkipForward size={18} />} onClick={() => void api.act({ type: 'endTurn' })}>
+                End turn
+              </Button>
+            )}
+          </div>
+        )}
+        {isMyTurn && view.debts.length > 0 && !view.debts.some((d) => d.debtorId === view.you) && <div className="text-xs text-muted">Waiting for debts to be settled before you continue.</div>}
+        {waiting && (
+          <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-[clamp(10px,1.3vw,13px)] text-muted">
+            <Hourglass size={13} className="animate-pulse" /> {waiting}
+          </div>
+        )}
+      </div>
+
+      {/* Effects */}
+      <div className="flex max-h-[22%] w-full flex-wrap justify-center gap-1 overflow-hidden">
+        {effects.map((e) => (
+          <span key={e.id} className={`rounded-full border px-2 py-0.5 text-[clamp(9px,1.05vw,11px)] font-semibold ${(e.mult ?? 1) >= 1 && e.kind !== 'buildCostMult' ? 'border-gold/30 bg-gold/10 text-gold' : 'border-[#60a5fa]/30 bg-[#60a5fa]/10 text-[#93c5fd]'}`}>
+            {e.label}
+            {e.expiresRound !== undefined && <span className="ml-1 opacity-70">· {Math.max(1, e.expiresRound - view.round)}r</span>}
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+}

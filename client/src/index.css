@@ -1,0 +1,67 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+@theme {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-bg: #070b16;
+  --color-panel: #0f1629;
+  --color-panel-2: #151e36;
+  --color-panel-3: #1c2744;
+  --color-line: rgb(148 163 184 / 0.14);
+  --color-line-strong: rgb(148 163 184 / 0.28);
+  --color-ink: #e8ecf4;
+  --color-muted: #8b98b3;
+  --color-faint: #5d6a85;
+  --color-money: #22c55e;
+  --color-gold: #fbbf24;
+  --color-danger: #f43f5e;
+  --color-ghost: #a78bfa;
+  --animate-pop: pop 0.25s ease-out;
+  --animate-float-up: float-up 1.4s ease-out forwards;
+  --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
+}
+
+@keyframes pop {
+  from { transform: scale(0.92); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes float-up {
+  0% { transform: translate(-50%, 0); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-50%, -38px); opacity: 0; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgb(251 191 36 / 0.55); }
+  100% { box-shadow: 0 0 0 10px rgb(251 191 36 / 0); }
+}
+@keyframes dice-tumble {
+  0% { transform: rotate(0) scale(1); }
+  30% { transform: rotate(160deg) scale(1.12); }
+  60% { transform: rotate(300deg) scale(0.96); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background:
+    radial-gradient(1200px 600px at 10% -10%, rgb(34 197 94 / 0.08), transparent 60%),
+    radial-gradient(900px 500px at 110% 10%, rgb(99 102 241 / 0.10), transparent 60%),
+    var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: rgb(34 197 94 / 0.35); }
+* { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.25) transparent; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid #22c55e; outline-offset: 2px; }
+.tabular { font-variant-numeric: tabular-nums; }
+.dice-roll { animation: dice-tumble 0.55s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
