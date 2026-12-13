@@ -230,6 +230,14 @@ export function PropertyModal({ view, tile, onClose }: { view: GameView; tile: n
               blocker={manageNote ?? (view.turn.auctionsStarted.includes(me.id) ? 'One auction per turn' : view.auction ? 'Another auction is running' : transferBlocker(state, me.id, tile))}
               onClick={() => setAuctionOpen(true)}
             />
+            <ActionRow
+              label="Trade it"
+              cta="Trade"
+              detail="Offer it to another player for cash or properties"
+              icon={<ArrowLeftRight size={14} />}
+              blocker={transferBlocker(state, me.id, tile)}
+              onClick={() => ui.openTrade(null, tile)}
+            />
             {!lease && (
               <ActionRow label="Lease it out" cta="Lease" detail="Fixed rent per round, optional buy price" icon={<Key size={14} />} blocker={leaseBlocker(state, me.id, tile)} onClick={() => ui.openLease(tile)} />
             )}
@@ -246,8 +254,8 @@ export function PropertyModal({ view, tile, onClose }: { view: GameView; tile: n
 
         {/* Trade */}
         {owner && me && owner.id !== me.id && me.status === 'active' && view.phase === 'playing' && (
-          <Button block icon={<ArrowLeftRight size={16} />} onClick={() => ui.openTrade(owner.id)}>
-            Propose a trade with {owner.name}
+          <Button block icon={<ArrowLeftRight size={16} />} onClick={() => ui.openTrade(owner.id, tile)}>
+            Ask {owner.name} to trade it
           </Button>
         )}
 

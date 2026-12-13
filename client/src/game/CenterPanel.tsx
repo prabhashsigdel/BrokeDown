@@ -1,6 +1,6 @@
-import { Dices, DoorOpen, Hourglass, Newspaper, SkipForward, Timer } from 'lucide-react';
+import { Dices, DoorOpen, Hourglass, Newspaper, SkipForward, Timer, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { JAIL_FINE, activeEffects, availableCash, isFinalRounds, type GameView } from '@brokedown/shared';
+import { AFK_EXTENSION_MS, AFK_MAX_EXTENSIONS, JAIL_FINE, activeEffects, afkVoters, afkVotesNeeded, availableCash, isFinalRounds, type GameView } from '@brokedown/shared';
 import { api } from '../net/store';
 import { money } from '../lib/format';
 import { Button } from '../ui/Button';
@@ -43,7 +43,7 @@ export function CenterPanel({ view }: { view: GameView }) {
   }
 
   return (
-    <div className="flex h-full flex-col items-center justify-between gap-2 bg-[radial-gradient(ellipse_at_center,rgba(34,197,94,0.07),transparent_70%)] p-[3%] text-center">
+    <div className="flex h-full flex-col items-center justify-between gap-2 p-[3%] text-center">
       {/* Header */}
       <div className="flex w-full items-center justify-between gap-2 text-[clamp(10px,1.3vw,13px)]">
         <span className="rounded-full border border-line bg-panel/80 px-2.5 py-1 font-semibold text-muted">
@@ -68,13 +68,15 @@ export function CenterPanel({ view }: { view: GameView }) {
           </div>
         ) : (
           <>
-            <div className="hidden opacity-90 sm:block">
-              <Logo size="md" />
-            </div>
-            {dice && (
-              <div className="flex items-center gap-[clamp(6px,1.2vw,14px)]">
-                <Die value={dice[0]} rollKey={`${view.turnNumber}-${view.version}-a-${dice.join('')}`} size={44} />
-                <Die value={dice[1]} rollKey={`${view.turnNumber}-${view.version}-b-${dice.join('')}`} size={44} />
+            {dice ? (
+              // Keyed by the roll itself (not every state update), so the dice only tumble when someone rolls.
+              <div className="flex items-center gap-[3.5cqw]">
+                <Die value={dice[0]} rollKey={`${view.turnNumber}-${view.turn.doublesCount}-a-${dice.join('')}`} size="clamp(40px, 15cqw, 92px)" />
+                <Die value={dice[1]} rollKey={`${view.turnNumber}-${view.turn.doublesCount}-b-${dice.join('')}`} size="clamp(40px, 15cqw, 92px)" />
+              </div>
+            ) : (
+              <div className="hidden opacity-90 sm:block">
+                <Logo size="md" />
               </div>
             )}
           </>
@@ -114,6 +116,7 @@ export function CenterPanel({ view }: { view: GameView }) {
           </div>
         )}
         {isMyTurn && view.debts.length > 0 && !view.debts.some((d) => d.debtorId === view.you) && <div className="text-xs text-muted">Waiting for debts to be settled before you continue.</div>}
+        <AfkNotice view={view} timeLeft={timeLeft} />
         {waiting && (
           <div className="inline-flex items-center gap-2 rounded-full bg-white/5 px-3 py-1.5 text-[clamp(10px,1.3vw,13px)] text-muted">
             <Hourglass size={13} className="animate-pulse" /> {waiting}
@@ -130,6 +133,36 @@ export function CenterPanel({ view }: { view: GameView }) {
           </span>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Shown while the game waits for a player who dropped out: how long until auto-play
+ * takes over, and a vote for the others to give them more time.
+ */
+function AfkNotice({ view, timeLeft }: { view: GameView; timeLeft: number | null }) {
+  const afkPlayer = playerById(view, view.deadline?.playerId);
+  if (!afkPlayer || afkPlayer.connected || afkPlayer.isBot || !afkPlayer.afk) return null;
+  const state = asState(view);
+  const me = playerById(view, view.you);
+  const canVote = !!me && afkVoters(state, afkPlayer.id).some((p) => p.id === me.id);
+  const needed = afkVotesNeeded(state, afkPlayer.id);
+  const { votes, extensions } = afkPlayer.afk;
+  const voted = !!me && votes.includes(me.id);
+  const maxed = extensions >= AFK_MAX_EXTENSIONS;
+  return (
+    <div className="flex max-w-[92%] flex-wrap items-center justify-center gap-2 rounded-xl border border-[#fb923c]/30 bg-[#fb923c]/10 px-3 py-2 text-[clamp(10px,1.3vw,13px)]" role="status">
+      <WifiOff size={14} className="shrink-0 text-[#fdba74]" />
+      <span>
+        <span className="font-semibold">{afkPlayer.name}</span> dropped out.{' '}
+        {timeLeft !== null && <span className="tabular text-muted">Auto-play in {timeLeft}s.</span>}
+      </span>
+      {canVote && !maxed && (
+        <Button size="sm" variant="secondary" disabled={voted} onClick={() => void api.act({ type: 'voteAfkTime' })}>
+          {voted ? `Voted (${votes.length}/${needed})` : `Wait ${AFK_EXTENSION_MS / 1000}s more${needed > 1 ? ` (${votes.length}/${needed})` : ''}`}
+        </Button>
+      )}
     </div>
   );
 }

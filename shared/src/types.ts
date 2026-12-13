@@ -108,6 +108,17 @@ export interface Player {
   rollMods: RollModifiers;
   /** Turn number of this player's last trade or lease proposal (used to throttle bots). */
   lastProposalTurn: number;
+  /** Set while a human player is disconnected; null when connected. */
+  afk: AfkState | null;
+}
+
+export interface AfkState {
+  /** True once the first (long) grace timer ran out and auto-play stepped in. */
+  graceUsed: boolean;
+  /** How many times the others have voted to add time during this disconnect. */
+  extensions: number;
+  /** Players who voted to add time to the current decision. */
+  votes: PlayerId[];
 }
 
 export interface TileState {
@@ -369,6 +380,8 @@ export type Action =
   | { type: 'ghostHaunt'; tile: number }
   | { type: 'ghostNudge'; playerId: PlayerId; dir: 1 | -1 }
   | { type: 'ghostCurse'; playerId: PlayerId }
+  /** Vote to give a disconnected player more time on their current decision. */
+  | { type: 'voteAfkTime' }
   | { type: 'declareBankruptcy' };
 
 /** Actions only the server may issue on behalf of a player. */

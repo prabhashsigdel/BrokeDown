@@ -4,9 +4,10 @@ type Variant = 'primary' | 'secondary' | 'ghost' | 'danger' | 'gold';
 type Size = 'sm' | 'md' | 'lg';
 
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-money text-[#04130a] hover:bg-[#2fd567] shadow-[0_6px_20px_-8px_rgb(34_197_94/0.8)]',
-  gold: 'bg-gold text-[#1a1000] hover:bg-[#fcd34d] shadow-[0_6px_20px_-8px_rgb(251_191_36/0.8)]',
-  secondary: 'bg-panel-3 text-ink hover:bg-[#25335a] border border-line-strong',
+  primary: 'bg-lime text-black hover:bg-[#bef264] shadow-[0_6px_20px_-8px_rgb(163_230_53/0.6)]',
+  // Same accent as primary: the app has one highlight colour.
+  gold: 'bg-lime text-black hover:bg-[#bef264] shadow-[0_6px_20px_-8px_rgb(163_230_53/0.6)]',
+  secondary: 'bg-panel-3 text-ink hover:bg-[#2a2a2a] border border-line-strong',
   ghost: 'text-muted hover:text-ink hover:bg-white/5',
   danger: 'bg-danger/90 text-white hover:bg-danger',
 };

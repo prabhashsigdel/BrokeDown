@@ -2,14 +2,15 @@ import { useEffect, useRef } from 'react';
 import type { GameView, LogEntry } from '@brokedown/shared';
 
 const KIND_COLOR: Record<LogEntry['kind'], string> = {
-  info: 'text-ink/80',
-  money: 'text-[#bbf7d0]',
-  move: 'text-ink/70',
-  event: 'text-[#bfdbfe]',
-  card: 'text-[#fde68a]',
-  ghost: 'text-ghost',
-  trade: 'text-[#fde68a]',
-  auction: 'text-gold',
+  // White text throughout; only money (lime) and trouble (red) stand out.
+  info: 'text-ink/85',
+  money: 'text-lime',
+  move: 'text-ink/65',
+  event: 'text-ink',
+  card: 'text-ink',
+  ghost: 'text-ink',
+  trade: 'text-ink',
+  auction: 'text-ink',
   danger: 'text-[#fda4af]',
   system: 'text-faint',
 };

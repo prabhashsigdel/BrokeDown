@@ -287,6 +287,76 @@ describe('connections', () => {
   });
 });
 
+describe('vote-kick', () => {
+  /** Host plus named friends in a started game. */
+  async function startedGame(names: string[], bots = 0): Promise<{ code: string; host: TestClient; others: TestClient[]; ids: string[] }> {
+    const host = await client();
+    const { code } = await host.create('Host');
+    const others: TestClient[] = [];
+    for (const n of names) {
+      const c = await client();
+      await c.enter(code, n);
+      others.push(c);
+    }
+    for (let i = 0; i < bots; i++) await host.ok('lobby:addBot', { level: 'easy' });
+    await host.ok('lobby:start');
+    await host.until(() => host.game !== null);
+    return { code, host, others, ids: others.map((o) => o.me) };
+  }
+
+  it('removes a player once a majority of the others vote, and voids their rejoin link', async () => {
+    const { code, host, others, ids } = await startedGame(['A', 'B', 'C']);
+    const [a, , c] = others as [TestClient, TestClient, TestClient];
+    const cId = ids[2]!;
+    await host.ok('game:voteKick', { playerId: cId });
+    await host.until(() => host.room?.kickVote?.targetId === cId);
+    // Three voters (Host, A, B): two votes needed.
+    expect(host.room?.kickVote).toMatchObject({ votes: [host.me], needed: 2 });
+    expect(await c.call('game:voteKick', { playerId: cId })).toEqual({ ok: false, error: 'You cannot vote right now' });
+    expect(await host.call('game:voteKick', { playerId: cId })).toEqual({ ok: false, error: 'You already voted' });
+    await a.ok('game:voteKick', { playerId: cId });
+    await c.until(() => c.removed === 'votedOut');
+    await host.until(() => host.game?.view.players.find((p) => p.id === cId)?.status === 'left');
+    expect(host.room?.kickVote).toBeNull();
+    expect(server.rooms.get(code)?.findByToken(c.join!.token)).toBeUndefined();
+  });
+
+  it('needs two votes for a connected player, but one is enough once they drop out', async () => {
+    const { host, others, ids } = await startedGame(['Friend'], 1);
+    const friendId = ids[0]!;
+    expect(await host.call('game:voteKick', { playerId: friendId })).toEqual({ ok: false, error: 'Not enough players online to kick Friend while they are connected' });
+    others[0]!.close();
+    await host.until(() => host.room?.seats.find((s) => s.id === friendId)?.connected === false);
+    await host.ok('game:voteKick', { playerId: friendId });
+    await host.until(() => host.game?.view.players.find((p) => p.id === friendId)?.status === 'left');
+  });
+
+  it('expires an unfinished vote and blocks a new one against that player for a while', async () => {
+    const { host, ids } = await startedGame(['A', 'B']);
+    const bId = ids[1]!;
+    await host.ok('game:voteKick', { playerId: bId });
+    await host.until(() => host.room?.kickVote !== null);
+    // 60 game seconds at test speed.
+    await host.until(() => host.room?.kickVote === null, 10_000, 'vote to expire');
+    expect(host.chat.some((m) => m.text === 'The vote to kick B failed.')).toBe(true);
+    const again = await host.call('game:voteKick', { playerId: bId });
+    expect(again.ok).toBe(false);
+    expect(!again.ok && again.error).toMatch(/just failed/);
+  });
+
+  it('allows one vote at a time, never against bots, and only during a game', async () => {
+    const lobbyHost = await client();
+    await lobbyHost.create('Solo');
+    expect(await lobbyHost.call('game:voteKick', { playerId: 'x' })).toEqual({ ok: false, error: 'You can only vote to kick during a game' });
+
+    const { host, ids } = await startedGame(['A', 'B', 'C'], 1);
+    const bot = host.room?.seats.find((s) => s.isBot);
+    expect(await host.call('game:voteKick', { playerId: bot!.id })).toEqual({ ok: false, error: 'Only human players can be kicked' });
+    await host.ok('game:voteKick', { playerId: ids[1] });
+    expect(await host.call('game:voteKick', { playerId: ids[2] })).toEqual({ ok: false, error: 'Another kick vote is already running' });
+  });
+});
+
 describe('chat and abuse protection', () => {
   it('broadcasts cleaned chat messages to the room', async () => {
     const host = await client();

@@ -171,6 +171,7 @@ socket.on('room:removed', ({ reason }) => {
   set({ room: null, game: null, chat: [], removed: reason, inviteCode: null });
   setUrl(null);
   if (reason === 'kicked') toast('The host removed you from the room.', 'error');
+  if (reason === 'votedOut') toast('The other players voted to remove you from the game.', 'error');
   if (reason === 'replaced') toast('You opened this game in another tab.', 'info');
 });
 
@@ -223,6 +224,7 @@ export const api = {
   updateSettings: (patch: object) => request('lobby:settings', patch),
   addBot: (level: 'easy' | 'normal') => request('lobby:addBot', { level }),
   removeSeat: (playerId: string) => request('lobby:removeSeat', { playerId }),
+  voteKick: (playerId: string) => request('game:voteKick', { playerId }),
   setProfile: (patch: { name?: string; color?: string }) => request('lobby:profile', patch),
   start: () => request('lobby:start'),
   act: (action: Action) => request('game:action', { action }),

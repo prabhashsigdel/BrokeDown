@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AFK_EXTENSION_MS,
+  AFK_GRACE_MS,
+  AFK_MAX_EXTENSIONS,
   AUCTION_DURATION_MS,
   DISCONNECTED_TIMEOUT_MS,
   EVENTS,
@@ -24,12 +27,12 @@ function connect(s: GameState, playerId: string, connected = true): GameState {
   return r.state;
 }
 
-const PERU = 1;
-const CHILE = 3;
-const KENYA = 6;
-const TANZANIA = 8;
-const ETHIOPIA = 9;
-const NEPAL = 11;
+const NEPAL = 1;
+const INDIA = 3;
+const ETHIOPIA = 26;
+const TANZANIA = 27;
+const KENYA = 29;
+const SOUTH_KOREA = 11;
 const USA = 39;
 
 function card(s: GameState, playerId: string, type: CardType, id = `c-${type}`): string {
@@ -42,49 +45,49 @@ function card(s: GameState, playerId: string, type: CardType, id = `c-${type}`):
 describe('auctioning your own property', () => {
   it('requires a minimum price of at least the original price', () => {
     let s = setupGame(3);
-    give(s, 'p1', [KENYA]);
-    expect(actFail(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 90 })).toMatch(/at least \$100/);
-    s = act(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 100 });
-    expect(s.auction).toMatchObject({ tile: KENYA, sellerId: 'p1', minBid: 100 });
+    give(s, 'p1', [ETHIOPIA]);
+    expect(actFail(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 90 })).toMatch(/at least \$100/);
+    s = act(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 100 });
+    expect(s.auction).toMatchObject({ tile: ETHIOPIA, sellerId: 'p1', minBid: 100 });
     expect(actFail(s, 'p1', { type: 'bid', amount: 150 }, T0 + 100)).toMatch(/own auction/);
     expect(actFail(s, 'p2', { type: 'bid', amount: 99 }, T0 + 100)).toMatch(/at least \$100/);
     s = act(s, 'p2', { type: 'bid', amount: 120 }, T0 + 100);
     s = act(s, 'p3', { type: 'bid', amount: 200 }, T0 + 200);
     s = tick(s, T0 + AUCTION_DURATION_MS);
-    expect(s.tiles[KENYA]?.owner).toBe('p3');
+    expect(s.tiles[ETHIOPIA]?.owner).toBe('p3');
     expect(player(s, 'p1').cash).toBe(1700);
     expect(player(s, 'p3').cash).toBe(1300);
   });
 
   it('lowers the floor by the mortgage, which the buyer takes over', () => {
     let s = setupGame(2);
-    give(s, 'p1', [KENYA]);
-    s.tiles[KENYA]!.mortgaged = true;
-    expect(actFail(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 49 })).toMatch(/at least \$50/);
-    s = act(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 50 });
+    give(s, 'p1', [ETHIOPIA]);
+    s.tiles[ETHIOPIA]!.mortgaged = true;
+    expect(actFail(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 49 })).toMatch(/at least \$50/);
+    s = act(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 50 });
     s = act(s, 'p2', { type: 'bid', amount: 50 }, T0 + 10);
     s = tick(s, T0 + AUCTION_DURATION_MS);
-    expect(s.tiles[KENYA]).toMatchObject({ owner: 'p2', mortgaged: true });
+    expect(s.tiles[ETHIOPIA]).toMatchObject({ owner: 'p2', mortgaged: true });
   });
 
   it('allows one auction per turn and none with buildings in the region', () => {
     let s = setupGame(2);
-    give(s, 'p1', [KENYA, TANZANIA, ETHIOPIA, PERU]);
-    s.tiles[ETHIOPIA]!.level = 1;
-    expect(actFail(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 100 })).toMatch(/Demolish/);
-    s = act(s, 'p1', { type: 'startAuction', tile: PERU, minPrice: 60 });
+    give(s, 'p1', [ETHIOPIA, TANZANIA, KENYA, NEPAL]);
+    s.tiles[KENYA]!.level = 1;
+    expect(actFail(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 100 })).toMatch(/Demolish/);
+    s = act(s, 'p1', { type: 'startAuction', tile: NEPAL, minPrice: 60 });
     s = tick(s, T0 + AUCTION_DURATION_MS);
-    expect(s.tiles[PERU]?.owner).toBe('p1');
-    s.tiles[ETHIOPIA]!.level = 0;
-    expect(actFail(s, 'p1', { type: 'startAuction', tile: KENYA, minPrice: 100 }, T0 + 20_000)).toMatch(/one auction per turn/);
+    expect(s.tiles[NEPAL]?.owner).toBe('p1');
+    s.tiles[KENYA]!.level = 0;
+    expect(actFail(s, 'p1', { type: 'startAuction', tile: ETHIOPIA, minPrice: 100 }, T0 + 20_000)).toMatch(/one auction per turn/);
   });
 
   it('lets a player in debt auction property to pay it off', () => {
     let s = setupGame(3);
-    give(s, 'p2', [KENYA]);
+    give(s, 'p2', [ETHIOPIA]);
     player(s, 'p2').cash = 0;
     s.debts.push({ id: 'd1', debtorId: 'p2', creditor: 'p1', amount: 120, reason: 'test' });
-    s = act(s, 'p2', { type: 'startAuction', tile: KENYA, minPrice: 100 });
+    s = act(s, 'p2', { type: 'startAuction', tile: ETHIOPIA, minPrice: 100 });
     expect(actFail(s, 'p2', { type: 'bid', amount: 100 }, T0 + 1)).toMatch(/own auction/);
     s = act(s, 'p3', { type: 'bid', amount: 140 }, T0 + 1);
     s = tick(s, T0 + AUCTION_DURATION_MS);
@@ -97,15 +100,15 @@ describe('auctioning your own property', () => {
 describe('trading', () => {
   it('swaps property and cash when accepted', () => {
     let s = setupGame(2);
-    give(s, 'p1', [KENYA]);
-    give(s, 'p2', [PERU]);
-    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 50, offerTiles: [KENYA], requestCash: 0, requestTiles: [PERU] });
+    give(s, 'p1', [ETHIOPIA]);
+    give(s, 'p2', [NEPAL]);
+    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 50, offerTiles: [ETHIOPIA], requestCash: 0, requestTiles: [NEPAL] });
     const trade = s.trades[0];
     expect(trade).toBeDefined();
     expect(actFail(s, 'p1', { type: 'respondTrade', tradeId: trade!.id, accept: true })).toMatch(/not for you/);
     s = act(s, 'p2', { type: 'respondTrade', tradeId: trade!.id, accept: true });
-    expect(s.tiles[KENYA]?.owner).toBe('p2');
-    expect(s.tiles[PERU]?.owner).toBe('p1');
+    expect(s.tiles[ETHIOPIA]?.owner).toBe('p2');
+    expect(s.tiles[NEPAL]?.owner).toBe('p1');
     expect(player(s, 'p1').cash).toBe(1450);
     expect(player(s, 'p2').cash).toBe(1550);
     expect(s.trades).toHaveLength(0);
@@ -113,11 +116,11 @@ describe('trading', () => {
 
   it('validates what is being traded', () => {
     const s = setupGame(2);
-    give(s, 'p1', [KENYA, TANZANIA, ETHIOPIA]);
-    s.tiles[KENYA]!.level = 1;
+    give(s, 'p1', [ETHIOPIA, TANZANIA, KENYA]);
+    s.tiles[ETHIOPIA]!.level = 1;
     const base = { type: 'proposeTrade' as const, toId: 'p2', offerCash: 0, requestCash: 0, requestTiles: [] as number[] };
     expect(actFail(s, 'p1', { ...base, offerTiles: [TANZANIA] })).toMatch(/Demolish/);
-    expect(actFail(s, 'p1', { ...base, offerTiles: [PERU] })).toMatch(/do not own/);
+    expect(actFail(s, 'p1', { ...base, offerTiles: [NEPAL] })).toMatch(/do not own/);
     expect(actFail(s, 'p1', { ...base, offerTiles: [] })).toMatch(/empty/);
     expect(actFail(s, 'p1', { ...base, offerTiles: [], offerCash: 5000 })).toMatch(/enough cash/);
     expect(actFail(s, 'p1', { ...base, toId: 'p1', offerTiles: [], offerCash: 5 })).toMatch(/yourself/);
@@ -126,8 +129,8 @@ describe('trading', () => {
 
   it('re-checks cash when the trade is accepted, and supports decline and cancel', () => {
     let s = setupGame(2);
-    give(s, 'p2', [PERU]);
-    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 1000, offerTiles: [], requestCash: 0, requestTiles: [PERU] });
+    give(s, 'p2', [NEPAL]);
+    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 1000, offerTiles: [], requestCash: 0, requestTiles: [NEPAL] });
     player(s, 'p1').cash = 10;
     expect(actFail(s, 'p2', { type: 'respondTrade', tradeId: s.trades[0]!.id, accept: true })).toMatch(/enough cash/);
     const declined = act(s, 'p2', { type: 'respondTrade', tradeId: s.trades[0]!.id, accept: false });
@@ -138,11 +141,11 @@ describe('trading', () => {
 
   it('drops offers that can no longer happen', () => {
     let s = setupGame(3);
-    give(s, 'p2', [PERU]);
-    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 100, offerTiles: [], requestCash: 0, requestTiles: [PERU] });
-    s = act(s, 'p3', { type: 'proposeTrade', toId: 'p2', offerCash: 120, offerTiles: [], requestCash: 0, requestTiles: [PERU] });
+    give(s, 'p2', [NEPAL]);
+    s = act(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 100, offerTiles: [], requestCash: 0, requestTiles: [NEPAL] });
+    s = act(s, 'p3', { type: 'proposeTrade', toId: 'p2', offerCash: 120, offerTiles: [], requestCash: 0, requestTiles: [NEPAL] });
     s = act(s, 'p2', { type: 'respondTrade', tradeId: s.trades[1]!.id, accept: true });
-    expect(s.tiles[PERU]?.owner).toBe('p3');
+    expect(s.tiles[NEPAL]?.owner).toBe('p3');
     expect(s.trades).toHaveLength(0);
   });
 
@@ -171,7 +174,7 @@ describe('leasing', () => {
     expect(actFail(s, 'p1', lease({ rounds: 2 }))).toMatch(/3 to 10/);
     expect(actFail(s, 'p1', lease({ rounds: 11 }))).toMatch(/3 to 10/);
     expect(actFail(s, 'p1', lease({ toId: 'p1' }))).toMatch(/yourself/);
-    expect(actFail(s, 'p1', lease({ tile: PERU }))).toMatch(/do not own/);
+    expect(actFail(s, 'p1', lease({ tile: NEPAL }))).toMatch(/do not own/);
     // Payments + buyout must cover the price ($400): 40 x 3 + 279 = 399.
     expect(actFail(s, 'p1', lease({ buyout: 279 }))).toMatch(/at least the property price/);
     expect(applyAction(s, 'p1', lease({ buyout: 280 }), T0).ok).toBe(true);
@@ -206,14 +209,76 @@ describe('leasing', () => {
 
   it('blocks selling, mortgaging and building on a leased property', () => {
     const s = setupGame(2);
-    give(s, 'p1', [PERU, CHILE]);
-    s.leases.push({ id: 'l1', tile: PERU, ownerId: 'p1', tenantId: 'p2', rent: 6, rounds: 3, buyout: null, status: 'active', paymentsMade: 0, createdAt: T0 });
-    s.tiles[PERU]!.leaseId = 'l1';
-    expect(actFail(s, 'p1', { type: 'sellToBank', tile: PERU })).toMatch(/leased/);
-    expect(actFail(s, 'p1', { type: 'mortgage', tile: PERU })).toMatch(/leased/);
-    expect(actFail(s, 'p1', { type: 'build', tile: PERU })).toMatch(/leased/);
-    expect(actFail(s, 'p1', { type: 'startAuction', tile: PERU, minPrice: 60 })).toMatch(/leased/);
-    expect(actFail(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 0, offerTiles: [PERU], requestCash: 0, requestTiles: [] })).toMatch(/leased/);
+    give(s, 'p1', [NEPAL, INDIA]);
+    s.leases.push({ id: 'l1', tile: NEPAL, ownerId: 'p1', tenantId: 'p2', rent: 6, rounds: 3, buyout: null, status: 'active', paymentsMade: 0, createdAt: T0 });
+    s.tiles[NEPAL]!.leaseId = 'l1';
+    expect(actFail(s, 'p1', { type: 'sellToBank', tile: NEPAL })).toMatch(/leased/);
+    expect(actFail(s, 'p1', { type: 'mortgage', tile: NEPAL })).toMatch(/leased/);
+    expect(actFail(s, 'p1', { type: 'build', tile: NEPAL })).toMatch(/leased/);
+    expect(actFail(s, 'p1', { type: 'startAuction', tile: NEPAL, minPrice: 60 })).toMatch(/leased/);
+    expect(actFail(s, 'p1', { type: 'proposeTrade', toId: 'p2', offerCash: 0, offerTiles: [NEPAL], requestCash: 0, requestTiles: [] })).toMatch(/leased/);
+  });
+
+  // A buy option can move a country out of its region, so the region must have no
+  // buildings while one exists. Found by the fuzz test: a tenant bought Nepal while the
+  // owner had built on India, leaving India with a house outside a full region.
+  describe('buy options and buildings', () => {
+    const optionLease = (status: 'offered' | 'active', buyout: number | null) => ({
+      id: 'l1', tile: NEPAL, ownerId: 'p1', tenantId: 'p2', rent: 6, rounds: 10, buyout, status, paymentsMade: 0, createdAt: T0,
+    });
+
+    it('blocks building in the region while a country in it is leased with a buy option', () => {
+      const s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.leases.push(optionLease('active', 100));
+      s.tiles[NEPAL]!.leaseId = 'l1';
+      expect(actFail(s, 'p1', { type: 'build', tile: INDIA })).toMatch(/Nepal is leased with a buy option/);
+    });
+
+    it('still allows building elsewhere in the region when the lease has no buy option', () => {
+      let s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.leases.push(optionLease('active', null));
+      s.tiles[NEPAL]!.leaseId = 'l1';
+      s = act(s, 'p1', { type: 'build', tile: INDIA });
+      expect(s.tiles[INDIA]?.level).toBe(1);
+    });
+
+    it('blocks building while the owner has a buy-option offer out on the region', () => {
+      const s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.leases.push(optionLease('offered', 100));
+      expect(actFail(s, 'p1', { type: 'build', tile: INDIA })).toMatch(/Cancel it to build/);
+    });
+
+    it('refuses to offer a buy option while the region has buildings', () => {
+      const s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.tiles[INDIA]!.level = 1;
+      expect(actFail(s, 'p1', lease({ tile: NEPAL, rent: 6, rounds: 10, buyout: 100 }))).toMatch(/Demolish the buildings in this region/);
+      // The same lease without a buy option is fine.
+      expect(applyAction(s, 'p1', lease({ tile: NEPAL, rent: 6, rounds: 10, buyout: null }), T0).ok).toBe(true);
+    });
+
+    it('refuses to accept a buy-option offer if buildings appeared in the region meanwhile', () => {
+      const s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.leases.push(optionLease('offered', 100));
+      s.tiles[INDIA]!.level = 1;
+      expect(actFail(s, 'p2', { type: 'respondLease', leaseId: 'l1', accept: true })).toMatch(/no longer valid/);
+    });
+
+    it('lets the tenant buy without leaving buildings outside a full region', () => {
+      let s = setupGame(2);
+      give(s, 'p1', [NEPAL, INDIA]);
+      s.leases.push({ ...optionLease('active', 100), status: 'buyoutPending' as const, paymentsMade: 10 });
+      s.tiles[NEPAL]!.leaseId = 'l1';
+      s.pending = { id: 'p-test', kind: 'leaseBuyout', playerId: 'p2', leaseId: 'l1' };
+      s = act(s, 'p2', { type: 'leaseBuyoutRespond', buy: true });
+      expect(s.tiles[NEPAL]?.owner).toBe('p2');
+      expect(s.tiles[INDIA]?.level).toBe(0);
+      checkInvariants(s);
+    });
   });
 
   function activeLease(s: GameState, buyout: number | null, paymentsMade: number) {
@@ -291,7 +356,7 @@ describe('leasing', () => {
 describe('ability cards', () => {
   it('Shield cancels a rent payment, or the player can decline and pay', () => {
     let s = setupGame(2);
-    give(s, 'p2', [CHILE]);
+    give(s, 'p2', [INDIA]);
     card(s, 'p1', 'shield');
     forceDice(s, 1, 2);
     s = act(s, 'p1', { type: 'roll' });
@@ -301,7 +366,7 @@ describe('ability cards', () => {
     expect(player(used, 'p1').cards).toHaveLength(0);
     expect(used.turn.stage).toBe('postRoll');
     const paid = act(s, 'p1', { type: 'reactionRespond', use: false });
-    expect(player(paid, 'p1').cash).toBe(1500 - (tileDef(CHILE).rents?.[0] ?? 0));
+    expect(player(paid, 'p1').cash).toBe(1500 - (tileDef(INDIA).rents?.[0] ?? 0));
     expect(player(paid, 'p1').cards).toHaveLength(1);
   });
 
@@ -318,17 +383,17 @@ describe('ability cards', () => {
 
   it('Sabotage destroys a building unless the owner has Insurance', () => {
     let s = setupGame(2);
-    give(s, 'p2', [KENYA, TANZANIA, ETHIOPIA]);
-    s.tiles[KENYA]!.level = 2;
+    give(s, 'p2', [ETHIOPIA, TANZANIA, KENYA]);
+    s.tiles[ETHIOPIA]!.level = 2;
     const sab = card(s, 'p1', 'sabotage');
     expect(actFail(s, 'p1', { type: 'playCard', cardId: sab, target: { tile: TANZANIA } })).toMatch(/building/);
-    const hit = act(s, 'p1', { type: 'playCard', cardId: sab, target: { tile: KENYA } });
-    expect(hit.tiles[KENYA]?.level).toBe(1);
+    const hit = act(s, 'p1', { type: 'playCard', cardId: sab, target: { tile: ETHIOPIA } });
+    expect(hit.tiles[ETHIOPIA]?.level).toBe(1);
     card(s, 'p2', 'insurance');
-    s = act(s, 'p1', { type: 'playCard', cardId: sab, target: { tile: KENYA } });
+    s = act(s, 'p1', { type: 'playCard', cardId: sab, target: { tile: ETHIOPIA } });
     expect(s.pending).toMatchObject({ kind: 'reaction', card: 'insurance', playerId: 'p2' });
     const saved = act(s, 'p2', { type: 'reactionRespond', use: true });
-    expect(saved.tiles[KENYA]?.level).toBe(2);
+    expect(saved.tiles[ETHIOPIA]?.level).toBe(2);
   });
 
   it('Teleport moves to the chosen tile and resolves it, but not out of detention', () => {
@@ -376,7 +441,7 @@ describe('ability cards', () => {
     forceDice(b, 1, 2);
     b = act(b, 'p1', { type: 'roll' });
     b = act(b, 'p1', { type: 'playCard', cardId: bg });
-    expect(b.tiles[CHILE]?.owner).toBe('p1');
+    expect(b.tiles[INDIA]?.owner).toBe('p1');
     expect(player(b, 'p1').cash).toBe(1500 - 35);
   });
 
@@ -385,30 +450,30 @@ describe('ability cards', () => {
     const a = card(s, 'p1', 'luckyDice', 'a');
     const b = card(s, 'p1', 'doubleRent', 'b');
     const sh = card(s, 'p1', 'shield', 'sh');
-    give(s, 'p1', [PERU]);
+    give(s, 'p1', [NEPAL]);
     expect(actFail(s, 'p1', { type: 'playCard', cardId: sh })).toMatch(/automatically/);
     s = act(s, 'p1', { type: 'playCard', cardId: a });
-    expect(actFail(s, 'p1', { type: 'playCard', cardId: b, target: { tile: PERU } })).toMatch(/one card per turn/);
+    expect(actFail(s, 'p1', { type: 'playCard', cardId: b, target: { tile: NEPAL } })).toMatch(/one card per turn/);
     expect(actFail(s, 'p2', { type: 'playCard', cardId: 'nope' })).toMatch(/don't have/);
   });
 
   it('Double Rent doubles rent until the player’s next turn', () => {
     let s = setupGame(2);
-    give(s, 'p1', [PERU]);
+    give(s, 'p1', [NEPAL]);
     const dr = card(s, 'p1', 'doubleRent');
-    const base = calcRent(s, PERU, 7);
-    s = act(s, 'p1', { type: 'playCard', cardId: dr, target: { tile: PERU } });
-    expect(calcRent(s, PERU, 7)).toBe(base * 2);
+    const base = calcRent(s, NEPAL, 7);
+    s = act(s, 'p1', { type: 'playCard', cardId: dr, target: { tile: NEPAL } });
+    expect(calcRent(s, NEPAL, 7)).toBe(base * 2);
     forceDice(s, 1, 2);
     s = act(s, 'p1', { type: 'roll' });
     if (s.pending?.kind === 'buy') s = act(s, 'p1', { type: 'declineBuy' });
     if (s.auction) s = tick(s, s.auction.endsAt);
     s = act(s, 'p1', { type: 'endTurn' }, T0 + 20_000);
-    expect(calcRent(s, PERU, 7)).toBe(base * 2);
+    expect(calcRent(s, NEPAL, 7)).toBe(base * 2);
     // p2 ends their turn; when p1's turn starts the effect is removed.
     s.turn.stage = 'postRoll';
     s = act(s, 'p2', { type: 'endTurn' }, T0 + 20_000);
-    expect(calcRent(s, PERU, 7)).toBe(base);
+    expect(calcRent(s, NEPAL, 7)).toBe(base);
   });
 });
 
@@ -431,18 +496,18 @@ describe('ghosts', () => {
   it('haunts a property for one round and cannot target the same player twice in a row', () => {
     let s = withGhost();
     s.round = 2;
-    give(s, 'p2', [PERU]);
-    const base = calcRent(s, PERU, 7);
-    s = act(s, 'p3', { type: 'ghostHaunt', tile: PERU });
-    expect(calcRent(s, PERU, 7)).toBe(Math.round(base / 2));
+    give(s, 'p2', [NEPAL]);
+    const base = calcRent(s, NEPAL, 7);
+    s = act(s, 'p3', { type: 'ghostHaunt', tile: NEPAL });
+    expect(calcRent(s, NEPAL, 7)).toBe(Math.round(base / 2));
     expect(player(s, 'p3').ghost).toEqual({ readyRound: 4, lastTargetId: 'p2' });
     // One full round later (2 active players = 2 turns) the haunt is gone.
     s.turn.stage = 'postRoll';
     s = act(s, 'p1', { type: 'endTurn' });
-    expect(calcRent(s, PERU, 7)).toBe(Math.round(base / 2));
+    expect(calcRent(s, NEPAL, 7)).toBe(Math.round(base / 2));
     s.turn.stage = 'postRoll';
     s = act(s, 'p2', { type: 'endTurn' });
-    expect(calcRent(s, PERU, 7)).toBe(base);
+    expect(calcRent(s, NEPAL, 7)).toBe(base);
     s.round = 4;
     expect(actFail(s, 'p3', { type: 'ghostCurse', playerId: 'p2' })).toMatch(/same player twice/);
     expect(applyAction(s, 'p3', { type: 'ghostCurse', playerId: 'p1' }, T0).ok).toBe(true);
@@ -516,28 +581,72 @@ describe('timers', () => {
     forceDice(s, 1, 2);
     s = tick(s, T0 + 30_000);
     // Rolled, landed on Chile, timer for the buy decision starts.
-    expect(player(s, 'p1').position).toBe(CHILE);
+    expect(player(s, 'p1').position).toBe(INDIA);
     expect(s.deadline?.at).toBe(T0 + 60_000);
     s = tick(s, T0 + 60_000);
-    expect(s.tiles[CHILE]?.owner).toBeNull();
+    expect(s.tiles[INDIA]?.owner).toBeNull();
     expect(s.auction).not.toBeNull();
     checkInvariants(s);
   });
 
   it('auto-plays for a disconnected player even without a turn timer', () => {
     let s = connect(setupGame(2), 'p1', false);
-    expect(s.deadline).toMatchObject({ playerId: 'p1', at: T0 + DISCONNECTED_TIMEOUT_MS });
+    // The first decision after dropping out gets the long grace period.
+    expect(s.deadline).toMatchObject({ playerId: 'p1', at: T0 + AFK_GRACE_MS });
     forceDice(s, 1, 2);
-    s = tick(s, T0 + DISCONNECTED_TIMEOUT_MS);
-    expect(player(s, 'p1').position).toBe(CHILE);
-    // Reconnecting removes the timer again.
+    s = tick(s, T0 + AFK_GRACE_MS);
+    expect(player(s, 'p1').position).toBe(INDIA);
+    // After that, auto-play keeps their turns short.
+    expect(player(s, 'p1').afk?.graceUsed).toBe(true);
+    expect(s.deadline).toMatchObject({ playerId: 'p1', at: T0 + AFK_GRACE_MS + DISCONNECTED_TIMEOUT_MS });
+    // Reconnecting removes the timer and resets the grace period.
     s = connect(s, 'p1', true);
     expect(s.deadline).toBeNull();
+    expect(player(s, 'p1').afk).toBeNull();
+  });
+
+  describe('waiting for a player who dropped out', () => {
+    it('adds 90 seconds when a majority of the connected humans vote for it', () => {
+      let s = connect(setupGame(4), 'p1', false);
+      // Three connected humans can vote, so two votes are needed.
+      s = act(s, 'p2', { type: 'voteAfkTime' });
+      expect(s.deadline?.at).toBe(T0 + AFK_GRACE_MS);
+      expect(player(s, 'p1').afk?.votes).toEqual(['p2']);
+      expect(actFail(s, 'p2', { type: 'voteAfkTime' })).toMatch(/already voted/);
+      s = act(s, 'p3', { type: 'voteAfkTime' });
+      expect(s.deadline?.at).toBe(T0 + AFK_GRACE_MS + AFK_EXTENSION_MS);
+      expect(player(s, 'p1').afk).toMatchObject({ extensions: 1, votes: [] });
+    });
+
+    it('lets a single other human add time in a two-player game', () => {
+      let s = connect(setupGame(2), 'p1', false);
+      s = act(s, 'p2', { type: 'voteAfkTime' });
+      expect(s.deadline?.at).toBe(T0 + AFK_GRACE_MS + AFK_EXTENSION_MS);
+    });
+
+    it(`allows at most ${AFK_MAX_EXTENSIONS} extensions per disconnect`, () => {
+      let s = connect(setupGame(2), 'p1', false);
+      for (let i = 0; i < AFK_MAX_EXTENSIONS; i++) s = act(s, 'p2', { type: 'voteAfkTime' });
+      expect(s.deadline?.at).toBe(T0 + AFK_GRACE_MS + AFK_MAX_EXTENSIONS * AFK_EXTENSION_MS);
+      expect(actFail(s, 'p2', { type: 'voteAfkTime' })).toMatch(/already got/);
+    });
+
+    it('refuses votes when nobody is disconnected, and from the player who is away', () => {
+      const s = setupGame(2);
+      expect(actFail(s, 'p2', { type: 'voteAfkTime' })).toMatch(/Nobody is waiting/);
+      const away = connect(setupGame(2), 'p1', false);
+      expect(actFail(away, 'p1', { type: 'voteAfkTime' })).toMatch(/yourself/);
+    });
+
+    it('does not let bots vote', () => {
+      const s = connect(createGame({ id: 'afk', players: [...players(1), ...players(2, { bots: true }).slice(1)], seed: 3, now: T0 }), 'p1', false);
+      expect(actFail(s, 'p2', { type: 'voteAfkTime' })).toMatch(/cannot vote/);
+    });
   });
 
   it('declines a reaction when its short timer runs out', () => {
     let s = setupGame(2);
-    give(s, 'p2', [CHILE]);
+    give(s, 'p2', [INDIA]);
     card(s, 'p1', 'shield');
     forceDice(s, 1, 2);
     s = act(s, 'p1', { type: 'roll' });
@@ -545,12 +654,12 @@ describe('timers', () => {
     s = tick(s, T0 + REACTION_TIMEOUT_MS);
     expect(s.pending).toBeNull();
     expect(player(s, 'p1').cards).toHaveLength(1);
-    expect(player(s, 'p1').cash).toBe(1500 - (tileDef(CHILE).rents?.[0] ?? 0));
+    expect(player(s, 'p1').cash).toBe(1500 - (tileDef(INDIA).rents?.[0] ?? 0));
   });
 
   it('sells assets for a timed-out debtor, or declares bankruptcy if that is not enough', () => {
     let s = setupGame(3, { turnTimer: 30 });
-    give(s, 'p1', [KENYA, NEPAL]);
+    give(s, 'p1', [ETHIOPIA, SOUTH_KOREA]);
     player(s, 'p1').cash = 0;
     s.debts.push({ id: 'd1', debtorId: 'p1', creditor: 'p2', amount: 60, reason: 'test' });
     s = connect(s, 'p1');
@@ -558,7 +667,7 @@ describe('timers', () => {
     s = tick(s, T0 + 30_000);
     expect(s.debts).toHaveLength(0);
     expect(player(s, 'p1').status).toBe('active');
-    expect(s.tiles[KENYA]?.mortgaged).toBe(true);
+    expect(s.tiles[ETHIOPIA]?.mortgaged).toBe(true);
 
     let t = setupGame(3, { turnTimer: 30 });
     player(t, 'p1').cash = 0;
@@ -569,12 +678,12 @@ describe('timers', () => {
 
   it('forfeits a player who leaves, returning their property to the bank', () => {
     let s = setupGame(3);
-    give(s, 'p2', [KENYA]);
+    give(s, 'p2', [ETHIOPIA]);
     const res = applySystemAction(s, { type: 'leave', playerId: 'p2' }, T0);
     if (!res.ok) throw new Error(res.error);
     s = res.state;
     expect(player(s, 'p2').status).toBe('left');
-    expect(s.tiles[KENYA]?.owner).toBeNull();
+    expect(s.tiles[ETHIOPIA]?.owner).toBeNull();
     checkInvariants(s);
   });
 });
@@ -582,13 +691,13 @@ describe('timers', () => {
 describe('World News events', () => {
   function eventGame(): GameState {
     const s = setupGame(3);
-    give(s, 'p2', [KENYA, TANZANIA, ETHIOPIA, 5, 12]);
-    s.tiles[KENYA]!.level = 1;
-    s.tiles[TANZANIA]!.level = 1;
+    give(s, 'p2', [ETHIOPIA, TANZANIA, KENYA, 5, 12]);
     s.tiles[ETHIOPIA]!.level = 1;
-    give(s, 'p3', [PERU]);
-    s.tiles[PERU]!.mortgaged = true;
-    give(s, 'p1', [NEPAL]);
+    s.tiles[TANZANIA]!.level = 1;
+    s.tiles[KENYA]!.level = 1;
+    give(s, 'p3', [NEPAL]);
+    s.tiles[NEPAL]!.mortgaged = true;
+    give(s, 'p1', [SOUTH_KOREA]);
     player(s, 'p1').shares = 3;
     player(s, 'p1').position = 14;
     player(s, 'p2').cards.push({ id: 'ins', type: 'insurance' });
@@ -649,13 +758,13 @@ describe('World News events', () => {
   it('applies timed global effects and removes them when they expire', () => {
     let s = eventGame();
     s.eventDeck = ['marketCrash'];
-    give(s, 'p3', [CHILE]);
-    const before = calcRent(s, CHILE, 7);
+    give(s, 'p3', [INDIA]);
+    const before = calcRent(s, INDIA, 7);
     forceDice(s, 1, 2);
     s = act(s, 'p1', { type: 'roll' });
-    expect(calcRent(s, CHILE, 7)).toBe(Math.round(before / 2));
+    expect(calcRent(s, INDIA, 7)).toBe(Math.round(before / 2));
     s.round = 3;
-    expect(calcRent(s, CHILE, 7)).toBe(before);
+    expect(calcRent(s, INDIA, 7)).toBe(before);
   });
 });
 

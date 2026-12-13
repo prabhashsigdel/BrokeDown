@@ -1,0 +1,19 @@
+# Render Blueprint: one Node web service that runs the game server and serves the
+# built browser client. Create it in Render with "New > Blueprint" and pick this repo.
+services:
+  - type: web
+    name: brokedown
+    runtime: node
+    # Free instances sleep after 15 minutes without traffic, and a restart or sleep
+    # ends every game in progress (rooms live in memory). Pick a paid plan to avoid that.
+    plan: free
+    # Dev dependencies (TypeScript, Vite, esbuild) are needed to build.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Render puts a proxy in front of the app; this lets rate limits see the real client IP.
+      - key: TRUST_PROXY
+        value: "1"

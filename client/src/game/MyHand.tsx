@@ -87,7 +87,7 @@ export function MyHand({ view }: { view: GameView }) {
                   <button
                     disabled={!myTurn || usedCard || view.phase !== 'playing'}
                     onClick={() => play(card)}
-                    className="mt-1.5 rounded-md py-1 text-[11px] font-bold text-[#0b1020] transition hover:brightness-110 disabled:opacity-30"
+                    className="mt-1.5 rounded-md py-1 text-[11px] font-bold text-black transition hover:brightness-110 disabled:opacity-30"
                     style={{ background: color }}
                   >
                     Play

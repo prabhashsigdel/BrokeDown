@@ -4,6 +4,7 @@ import {
   LEASE_MAX_ROUNDS,
   LEASE_MIN_ROUNDS,
   availableCash,
+  leaseBuyOptionBlocker,
   leaseMinRent,
   propertiesOf,
   tileDef,
@@ -55,13 +56,15 @@ function CashInput({ value, onChange, max }: { value: number; onChange: (v: numb
   );
 }
 
-export function TradeModal({ view, initialWith, prefill, onClose, onSent }: { view: GameView; initialWith: string | null; prefill?: Trade; onClose: () => void; onSent?: () => void }) {
+export function TradeModal({ view, initialWith, initialTile = null, prefill, onClose, onSent }: { view: GameView; initialWith: string | null; initialTile?: number | null; prefill?: Trade; onClose: () => void; onSent?: () => void }) {
   const state = asState(view);
   const me = playerById(view, view.you);
   const others = view.players.filter((p) => p.status === 'active' && p.id !== view.you);
   const [withId, setWithId] = useState<string>(initialWith ?? others[0]?.id ?? '');
-  const [give, setGive] = useState<number[]>(prefill?.requestTiles ?? []);
-  const [get, setGet] = useState<number[]>(prefill?.offerTiles ?? []);
+  // Opened from a property window: put that property in the trade already.
+  const tileIsMine = initialTile !== null && view.tiles[initialTile]?.owner === view.you;
+  const [give, setGive] = useState<number[]>(prefill?.requestTiles ?? (initialTile !== null && tileIsMine ? [initialTile] : []));
+  const [get, setGet] = useState<number[]>(prefill?.offerTiles ?? (initialTile !== null && !tileIsMine ? [initialTile] : []));
   const [giveCash, setGiveCash] = useState(prefill?.requestCash ?? 0);
   const [getCash, setGetCash] = useState(prefill?.offerCash ?? 0);
   const partner = playerById(view, withId);
@@ -152,8 +155,11 @@ export function LeaseModal({ view, tile, onClose }: { view: GameView; tile: numb
   const [tenantId, setTenantId] = useState(others[0]?.id ?? '');
   const [rent, setRent] = useState(Math.max(min, Math.ceil(price / 5 / 10) * 10));
   const [rounds, setRounds] = useState(5);
-  const [withBuyout, setWithBuyout] = useState(false);
+  const [wantsBuyout, setWantsBuyout] = useState(false);
   const [buyout, setBuyout] = useState(Math.max(0, price - rent * 5));
+  // A buy option could split the region, so it is only allowed while the region has no buildings.
+  const buyoutBlocker = leaseBuyOptionBlocker(asState(view), tile);
+  const withBuyout = wantsBuyout && !buyoutBlocker;
   const total = rent * rounds + (withBuyout ? buyout : 0);
   const invalid = rent < min ? `Rent must be at least ${money(min)} per round` : withBuyout && total < price ? `Payments + buy price must reach at least ${money(price)}` : !tenantId ? 'Pick a tenant' : null;
 
@@ -196,14 +202,19 @@ export function LeaseModal({ view, tile, onClose }: { view: GameView; tile: numb
           </label>
           <label className="block">
             <span className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted">Length: {rounds} rounds</span>
-            <input type="range" min={LEASE_MIN_ROUNDS} max={LEASE_MAX_ROUNDS} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} className="mt-3 w-full accent-[#fbbf24]" />
+            <input type="range" min={LEASE_MIN_ROUNDS} max={LEASE_MAX_ROUNDS} value={rounds} onChange={(e) => setRounds(Number(e.target.value))} className="mt-3 w-full accent-[#a3e635]" />
           </label>
         </div>
         <div className="rounded-xl border border-line bg-panel-2/50 p-3">
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" checked={withBuyout} onChange={(e) => setWithBuyout(e.target.checked)} className="h-4 w-4 accent-[#fbbf24]" />
+          <label className={`flex items-center gap-2 text-sm font-semibold ${buyoutBlocker ? 'cursor-not-allowed text-faint' : ''}`}>
+            <input type="checkbox" checked={withBuyout} disabled={!!buyoutBlocker} onChange={(e) => setWantsBuyout(e.target.checked)} aria-describedby={buyoutBlocker ? 'lease-buyout-blocker' : undefined} className="h-4 w-4 accent-[#a3e635] disabled:cursor-not-allowed" />
             Add a buy option at the end
           </label>
+          {buyoutBlocker && (
+            <p id="lease-buyout-blocker" className="mt-1 text-xs text-faint">
+              {buyoutBlocker}. A buy option can take a country out of its region, so the region can't have buildings while one exists.
+            </p>
+          )}
           {withBuyout && (
             <div className="mt-2">
               <input type="number" min={0} step={10} value={buyout} onChange={(e) => setBuyout(Math.max(0, Math.floor(Number(e.target.value) || 0)))} className="h-10 w-full rounded-lg border border-line-strong bg-bg px-3 font-semibold tabular outline-none focus:border-gold/70" />
@@ -213,7 +224,7 @@ export function LeaseModal({ view, tile, onClose }: { view: GameView; tile: numb
         </div>
         <div className="flex justify-between rounded-xl bg-gold/10 px-3 py-2 text-sm">
           <span className="text-muted">You receive in total</span>
-          <span className="font-display font-bold tabular text-gold">{money(total)}</span>
+          <span className="font-display font-bold tabular text-ink">{money(total)}</span>
         </div>
       </div>
     </Modal>

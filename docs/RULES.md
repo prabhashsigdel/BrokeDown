@@ -15,7 +15,7 @@ player who isn't bankrupt wins.
 ## Setup
 
 - 2–6 players. Turn order is random.
-- Starting cash: $1,500 by default (host can pick $1,000–$2,500).
+- Starting cash: $1,500 by default (host can pick $1,000–$3,000).
 - Every player starts with one random ability card.
 - Host settings: starting cash, round limit (15 / 20 / 30 / unlimited),
   auctions on/off, turn timer (off / 30 / 60 / 90 seconds), and bots.
@@ -37,21 +37,31 @@ player who isn't bankrupt wins.
 | **World Summit** | A safe tile. Nothing happens. |
 | **Deported** | Go straight to Detained. |
 
+### Layout
+
+Start is the top-left corner and play moves clockwise. Detained is top-right,
+World Summit bottom-right and Deported bottom-left.
+
 ### Regions and prices
+
+Regions are listed in board order, starting from Start. Prices follow each
+country's wealth, not its place on the board, so cheap and expensive regions
+alternate around the loop.
 
 | Region | Countries (price) | Building cost |
 |---|---|---|
-| Andes | Peru ($60), Chile ($70) | $50 |
-| East Africa | Kenya ($100), Tanzania ($110), Ethiopia ($120) | $50 |
-| South Asia | Nepal ($140), India ($150), Sri Lanka ($170) | $100 |
-| Southeast Asia | Vietnam ($180), Thailand ($190), Indonesia ($210) | $100 |
-| Mediterranean | Greece ($220), Italy ($230), Spain ($250) | $150 |
-| Nordics | Norway ($260), Sweden ($270), Denmark ($290) | $150 |
-| East Asia | South Korea ($300), China ($310), Japan ($330) | $200 |
+| South Asia | Nepal ($60), India ($70) | $50 |
+| Southeast Asia | Indonesia ($180), Thailand ($190), Vietnam ($210) | $100 |
+| East Asia | South Korea ($260), Japan ($270), China ($290) | $150 |
+| Nordics | Denmark ($300), Sweden ($310), Norway ($330) | $200 |
+| Mediterranean | Greece ($220), Spain ($230), Italy ($250) | $150 |
+| East Africa | Ethiopia ($100), Tanzania ($110), Kenya ($120) | $50 |
+| Andes | Peru ($140), Colombia ($150), Chile ($170) | $100 |
 | North America | Canada ($360), USA ($400) | $200 |
 
 Rent on a country with no buildings is 12% of its price, **doubled** if you own the
-whole region. Buildings raise it steeply: up to 4 houses, then a hotel. The
+whole region. Buildings raise it steeply: up to 4 houses, then a hotel (the USA
+with a hotel charges $2,910). The
 numbers were tuned with thousands of simulated games, so a 20-round game regularly
 has debt crises and some bankruptcies, and an unlimited game ends in roughly
 40–60 rounds.
@@ -128,6 +138,10 @@ Rent out a property to another player for a fixed amount per round.
 - **Minimum rent:** 10% of the property's price per round.
 - **With a buy price:** total lease payments + the buy price must add up to at
   least the property's price (so a lease can't be a disguised cheap sale).
+- **Buy prices and buildings:** a buy price can take a country out of its region,
+  so the region must have **no buildings** when you offer it, and **nobody can
+  build in that region** until the lease (or the offer) is over. A lease without a
+  buy price doesn't have this limit.
 - **While leased:**
   - The **tenant collects the rent** whenever someone lands on it. That includes
     the owner, who pays the tenant.
@@ -233,6 +247,20 @@ debt. Shares count toward net worth.
   - roll, end the turn, or pass on purchases;
   - decline reactions and choose the safe option on events;
   - if in debt, sell assets until the debt is paid, or go bankrupt if that isn't enough.
-- **Disconnected players** get the same treatment after 20 seconds, even without
-  a turn timer, so one dropped connection can't freeze the game.
+- **Disconnected players** are never kicked: they can rejoin with the same link at
+  any time. While they're away:
+  - their first decision waits **60 seconds** for them to come back;
+  - the other players can vote to wait **90 seconds more** (a majority of the
+    connected humans must agree, so one vote is enough with two players), at most
+    **twice** per disconnect;
+  - after that the game makes the same safe moves for them, with a 20-second
+    timer, so one dropped connection can't freeze the game.
+  Reconnecting resets all of this.
 - **Leaving mid-game** counts as bankruptcy to the bank.
+- **Vote-kick:** any player still at the table can start a vote to remove another
+  human player mid-game. It passes with a majority of the connected humans (not
+  counting the target), and needs **at least 2 votes** unless the target is
+  disconnected. A vote lasts 60 seconds; after a failed vote, nobody can start
+  another against that player for 3 minutes. Only one vote runs at a time, and bots
+  can't be kicked. A kicked player is treated as having left: their properties go
+  back to the bank and they can't rejoin.

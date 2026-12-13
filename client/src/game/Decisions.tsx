@@ -138,8 +138,8 @@ function PendingBody({ view, pending }: { view: GameView; pending: Pending }) {
               return (
                 <button key={i} disabled={busy} onClick={() => void act({ type: 'chooseDice', index: i })} className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-panel-2 p-4 transition hover:border-money/60 hover:bg-panel-3">
                   <div className="flex gap-2">
-                    <Die value={d[0]} rollKey={`c${i}a`} size={38} />
-                    <Die value={d[1]} rollKey={`c${i}b`} size={38} />
+                    <Die value={d[0]} rollKey={`c${i}a`} size="38px" />
+                    <Die value={d[1]} rollKey={`c${i}b`} size="38px" />
                   </div>
                   <div className="text-sm font-semibold">{d[0] + d[1]}{d[0] === d[1] ? ' · doubles' : ''}</div>
                   <div className="text-xs text-muted">Lands on {tileDef(target).name}</div>
@@ -164,7 +164,7 @@ function PendingBody({ view, pending }: { view: GameView; pending: Pending }) {
       const lease = view.leases.find((l) => l.id === pending.leaseId);
       if (!lease || lease.buyout === null) return null;
       return (
-        <Modal title={`Buy ${tileDef(lease.tile).name}?`} accent="#fbbf24" width="sm" footer={<>{footerTimer}<Button variant="ghost" disabled={busy} onClick={() => void act({ type: 'leaseBuyoutRespond', buy: false })}>Hand it back</Button><Button variant="gold" disabled={busy || cash < lease.buyout} onClick={() => void act({ type: 'leaseBuyoutRespond', buy: true })}>Buy for {money(lease.buyout)}</Button></>}>
+        <Modal title={`Buy ${tileDef(lease.tile).name}?`} accent="#a3e635" width="sm" footer={<>{footerTimer}<Button variant="ghost" disabled={busy} onClick={() => void act({ type: 'leaseBuyoutRespond', buy: false })}>Hand it back</Button><Button variant="gold" disabled={busy || cash < lease.buyout} onClick={() => void act({ type: 'leaseBuyoutRespond', buy: true })}>Buy for {money(lease.buyout)}</Button></>}>
           <p className="text-sm leading-relaxed">Your lease from {playerById(view, lease.ownerId)?.name} is complete. You can buy the property now for the agreed price, or hand it back.</p>
           {cash < lease.buyout && <p className="mt-2 text-xs text-faint">You need {money(lease.buyout - cash)} more. You can mortgage or sell something first.</p>}
         </Modal>
@@ -253,7 +253,7 @@ export function AuctionDialog({ view }: { view: GameView }) {
   const region = def.region ? REGIONS[def.region] : undefined;
 
   return (
-    <Modal title={<span className="flex items-center gap-2"><Gavel size={18} className="text-gold" /> Auction: {def.name}</span>} accent={region?.color ?? '#fbbf24'} width="sm" onClose={undefined}>
+    <Modal title={<span className="flex items-center gap-2"><Gavel size={18} className="text-gold" /> Auction: {def.name}</span>} accent={region?.color ?? '#a3e635'} width="sm" onClose={undefined}>
       <div className="flex items-center gap-3">
         {def.code && <img src={FLAGS[def.code]} alt="" className="h-10 w-14 rounded object-cover shadow" />}
         <div className="text-sm text-muted">
@@ -263,7 +263,7 @@ export function AuctionDialog({ view }: { view: GameView }) {
       </div>
       <div className="my-4 rounded-2xl border border-gold/30 bg-gold/5 p-4 text-center">
         <div className="text-xs font-semibold uppercase tracking-wider text-muted">{leader ? 'Highest bid' : 'Starting bid'}</div>
-        <div className="font-display text-4xl font-bold tabular text-gold">{money(leader ? a.highBid : a.minBid)}</div>
+        <div className="font-display text-4xl font-bold tabular text-ink">{money(leader ? a.highBid : a.minBid)}</div>
         <div className="mt-1 text-sm">{leader ? <span><span className="font-semibold" style={{ color: leader.color }}>{leader.id === view.you ? 'You' : leader.name}</span> {leader.id === view.you ? 'are' : 'is'} winning</span> : <span className="text-muted">No bids yet</span>}</div>
         <div className="mx-auto mt-3 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
           <div className="h-full rounded-full bg-gold transition-all duration-200" style={{ width: `${Math.min(100, (left / 10) * 100)}%` }} />

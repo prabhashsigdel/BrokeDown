@@ -1,21 +1,30 @@
 @import 'tailwindcss';
 @import '@fontsource-variable/inter';
 @import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/sofia-sans-condensed';
 
 @theme {
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
   --font-display: 'Space Grotesk Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --color-bg: #070b16;
-  --color-panel: #0f1629;
-  --color-panel-2: #151e36;
-  --color-panel-3: #1c2744;
-  --color-line: rgb(148 163 184 / 0.14);
-  --color-line-strong: rgb(148 163 184 / 0.28);
-  --color-ink: #e8ecf4;
-  --color-muted: #8b98b3;
-  --color-faint: #5d6a85;
-  --color-money: #22c55e;
-  --color-gold: #fbbf24;
+  /* Narrow face for tile names so long country names fit on the board. */
+  --font-tile: 'Sofia Sans Condensed Variable', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+  /* Black and white with one lime accent. Secondary text stays neutral grey (no tint)
+     so it still reads as quieter than the main text. */
+  --color-bg: #000000;
+  --color-panel: #0b0b0b;
+  --color-panel-2: #131313;
+  --color-panel-3: #1d1d1d;
+  --color-line: rgb(255 255 255 / 0.1);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+  --color-ink: #ffffff;
+  --color-muted: #a3a3a3;
+  --color-faint: #878787;
+  --color-lime: #a3e635;
+  /* Money and "your attention here" both use the lime accent. */
+  --color-money: #a3e635;
+  --color-gold: #a3e635;
   --color-danger: #f43f5e;
   --color-ghost: #a78bfa;
   --animate-pop: pop 0.25s ease-out;
@@ -33,8 +42,24 @@
   100% { transform: translate(-50%, -38px); opacity: 0; }
 }
 @keyframes pulse-ring {
-  0% { box-shadow: 0 0 0 0 rgb(251 191 36 / 0.55); }
-  100% { box-shadow: 0 0 0 10px rgb(251 191 36 / 0); }
+  0% { box-shadow: 0 0 0 0 rgb(163 230 53 / 0.55); }
+  100% { box-shadow: 0 0 0 10px rgb(163 230 53 / 0); }
+}
+/* One hop per tile a token moves. Runs on the token's inner face, so the outer
+   element can glide between tiles with a plain transform transition. */
+@keyframes token-hop {
+  0% { transform: translateY(0) scale(1); }
+  45% { transform: translateY(-38%) scale(1.06); }
+  100% { transform: translateY(0) scale(1); }
+}
+/* A ring that spreads out from the tile a token just landed on. */
+@keyframes land-ring {
+  0% { opacity: 0.9; transform: scale(0.92); }
+  100% { opacity: 0; transform: scale(1.08); }
+}
+@keyframes you-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(255 255 255 / 0.55); }
+  100% { box-shadow: 0 0 0 9px rgb(255 255 255 / 0); }
 }
 @keyframes dice-tumble {
   0% { transform: rotate(0) scale(1); }
@@ -46,22 +71,21 @@
 html, body, #root { height: 100%; }
 body {
   margin: 0;
-  background:
-    radial-gradient(1200px 600px at 10% -10%, rgb(34 197 94 / 0.08), transparent 60%),
-    radial-gradient(900px 500px at 110% 10%, rgb(99 102 241 / 0.10), transparent 60%),
-    var(--color-bg);
+  background: var(--color-bg);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
-::selection { background: rgb(34 197 94 / 0.35); }
-* { scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.25) transparent; }
+::selection { background: rgb(163 230 53 / 0.35); color: #fff; }
+* { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.2) transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
-:focus-visible { outline: 2px solid #22c55e; outline-offset: 2px; }
+:focus-visible { outline: 2px solid #a3e635; outline-offset: 2px; }
 .tabular { font-variant-numeric: tabular-nums; }
 .dice-roll { animation: dice-tumble 0.55s ease-out; }
+/* Reduced motion keeps fades and colour changes but drops movement. */
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  .motion-move, .dice-roll, .token-hop { animation: none !important; }
+  .motion-move { transition-duration: 0.01ms !important; }
 }

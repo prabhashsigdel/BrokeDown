@@ -14,6 +14,9 @@ import {
   BOT_SAFETY_TIMEOUT_MS,
   CASINO_MAX_BET,
   DETAINED_INDEX,
+  AFK_EXTENSION_MS,
+  AFK_GRACE_MS,
+  AFK_MAX_EXTENSIONS,
   DISCONNECTED_TIMEOUT_MS,
   GHOST_COOLDOWN_ROUNDS,
   JAIL_FINE,
@@ -50,6 +53,7 @@ import {
   getPlayer,
   isActive,
   leaseBlocker,
+  leaseBuyOptionBlocker,
   leaseMinRent,
   mortgageBlocker,
   mortgageValue,
@@ -206,6 +210,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     ghost: null,
     rollMods: { nudge: 0, curse: false },
     lastProposalTurn: -1000,
+    afk: null,
   }));
   s.order = shuffle(s, s.players.map((p) => p.id));
   s.eventDeck = shuffle(s, EVENTS.map((e) => e.id));
@@ -248,6 +253,8 @@ export function applySystemAction(state: GameState, action: SystemAction, now: n
     const p = getPlayer(g.s, action.playerId);
     switch (action.type) {
       case 'setConnected':
+        if (!action.connected && p.connected && !p.isBot) p.afk = { graceUsed: false, extensions: 0, votes: [] };
+        if (action.connected) p.afk = null;
         p.connected = action.connected;
         break;
       case 'leave':
@@ -282,6 +289,9 @@ export function tick(state: GameState, now: number): GameState {
       if (dl && g.now >= dl.at) {
         const before = g.s.version;
         const beforeLog = g.s.logSerial;
+        // The long first wait for someone who dropped out is used up once auto-play steps in.
+        const afkPlayer = findPlayer(g.s, dl.playerId);
+        if (afkPlayer?.afk && !afkPlayer.connected) afkPlayer.afk.graceUsed = true;
         autoPlay(g, dl.playerId);
         settle(g);
         // If auto-play could not make progress, drop the deadline instead of spinning.
@@ -314,6 +324,11 @@ function dispatch(g: Ctx, actor: Player, action: Action): void {
   // Ghost actions are the only thing a ghost can do.
   if (action.type === 'ghostHaunt' || action.type === 'ghostNudge' || action.type === 'ghostCurse') {
     ghostAction(g, actor, action);
+    return;
+  }
+  // Ghosts are still at the table, so they can vote to wait for someone too.
+  if (action.type === 'voteAfkTime') {
+    voteAfkTime(g, actor);
     return;
   }
   if (actor.status !== 'active') fail('You are no longer playing');
@@ -1092,7 +1107,8 @@ function pruneInvalidOffers(g: Ctx): void {
   g.s.leases = g.s.leases.filter((l) => {
     if (l.status !== 'offered') return true;
     const t = tileState(g.s, l.tile);
-    return t.owner === l.ownerId && !t.mortgaged && !t.leaseId && isActive(findPlayer(g.s, l.tenantId)) && isActive(findPlayer(g.s, l.ownerId));
+    const optionOk = l.buyout === null || !leaseBuyOptionBlocker(g.s, l.tile);
+    return optionOk && t.owner === l.ownerId && !t.mortgaged && !t.leaseId && isActive(findPlayer(g.s, l.tenantId)) && isActive(findPlayer(g.s, l.ownerId));
   });
 }
 
@@ -1113,6 +1129,8 @@ function proposeLease(g: Ctx, actor: Player, toId: PlayerId, tile: number, rent:
   if (!isInt(rounds) || rounds < LEASE_MIN_ROUNDS || rounds > LEASE_MAX_ROUNDS) fail(`A lease lasts ${LEASE_MIN_ROUNDS} to ${LEASE_MAX_ROUNDS} rounds`);
   if (buyout !== null) {
     if (!isInt(buyout) || buyout < 0 || buyout > 100_000) fail('Invalid buy price');
+    const optionBlocker = leaseBuyOptionBlocker(g.s, tile);
+    if (optionBlocker) fail(optionBlocker);
     const price = tileDef(tile).price ?? 0;
     if (rent * rounds + buyout < price) fail(`Total lease payments plus the buy price must be at least the property price (${money(price)})`);
   }
@@ -1146,6 +1164,7 @@ function respondLease(g: Ctx, actor: Player, leaseId: string, accept: boolean): 
   if (t.owner !== lease.ownerId || t.mortgaged || t.leaseId || !isActive(findPlayer(g.s, lease.ownerId))) {
     fail('This lease offer is no longer valid');
   }
+  if (lease.buyout !== null && leaseBuyOptionBlocker(g.s, lease.tile)) fail('This lease offer is no longer valid');
   if (g.s.auction?.tile === lease.tile) fail('This property is being auctioned');
   lease.status = 'active';
   t.leaseId = lease.id;
@@ -1582,11 +1601,12 @@ function declareBankruptcy(g: Ctx, actor: Player): void {
 }
 
 /** Leaving mid-game: everything goes back to the bank. */
+/** A player who leaves (or is voted out) mid-game: their assets go to the bank and they don't come back as a ghost. */
 function forfeit(g: Ctx, p: Player): void {
-  goBankrupt(g, p, 'bank');
+  goBankrupt(g, p, 'bank', true);
 }
 
-function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor): void {
+function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor, leaving = false): void {
   let creditor: Creditor = creditorIn;
   if (creditor !== 'bank' && !isActive(findPlayer(g.s, creditor))) creditor = 'bank';
   const creditorPlayer = creditor === 'bank' ? null : getPlayer(g.s, creditor);
@@ -1649,7 +1669,8 @@ function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor): void {
   const pend = g.s.pending;
   if (pend && pendingInvolves(pend, p.id)) g.s.pending = null;
 
-  log(g, `💀 ${p.name} is bankrupt${creditorPlayer ? `. ${creditorPlayer.name} takes their assets` : ''}. They return as a ghost!`, 'danger');
+  if (leaving) log(g, `${p.name}'s properties go back to the bank.`, 'danger');
+  else log(g, `💀 ${p.name} is bankrupt${creditorPlayer ? `. ${creditorPlayer.name} takes their assets` : ''}. They return as a ghost!`, 'danger');
 }
 
 function pendingInvolves(p: Pending, playerId: PlayerId): boolean {
@@ -1665,6 +1686,37 @@ function pendingInvolves(p: Pending, playerId: PlayerId): boolean {
 // ===========================================================================
 // Timers and auto-play
 // ===========================================================================
+
+/** Humans who can vote to give `afkId` more time: connected, still at the table, not the AFK player. */
+export function afkVoters(state: GameState, afkId: PlayerId): Player[] {
+  return state.players.filter((p) => !p.isBot && p.connected && p.status !== 'left' && p.id !== afkId);
+}
+
+/** Votes needed to add time: a majority of the voters. */
+export function afkVotesNeeded(state: GameState, afkId: PlayerId): number {
+  return Math.floor(afkVoters(state, afkId).length / 2) + 1;
+}
+
+function voteAfkTime(g: Ctx, actor: Player): void {
+  const dl = g.s.deadline;
+  const target = dl ? findPlayer(g.s, dl.playerId) : undefined;
+  if (!dl || !target || target.connected || !target.afk || target.isBot) fail('Nobody is waiting to reconnect right now');
+  if (target.id === actor.id) fail("You can't vote for yourself");
+  if (actor.isBot || !actor.connected || actor.status === 'left') fail('You cannot vote');
+  const afk = target.afk;
+  if (afk.extensions >= AFK_MAX_EXTENSIONS) fail(`${target.name} already got ${AFK_MAX_EXTENSIONS} extensions`);
+  if (afk.votes.includes(actor.id)) fail('You already voted');
+  afk.votes.push(actor.id);
+  const needed = afkVotesNeeded(g.s, target.id);
+  if (afk.votes.length < needed) {
+    log(g, `${actor.name} voted to give ${target.name} more time (${afk.votes.length}/${needed}).`, 'system');
+    return;
+  }
+  afk.extensions += 1;
+  afk.votes = [];
+  dl.at += AFK_EXTENSION_MS;
+  log(g, `The table gave ${target.name} ${AFK_EXTENSION_MS / 1000} more seconds to reconnect.`, 'system');
+}
 
 function refreshDeadline(g: Ctx): void {
   if (g.s.phase !== 'playing') {
@@ -1702,8 +1754,9 @@ function refreshDeadline(g: Ctx): void {
     duration = BOT_SAFETY_TIMEOUT_MS;
     mode = 'b';
   } else if (!actor.connected) {
-    duration = DISCONNECTED_TIMEOUT_MS;
-    mode = 'x';
+    const firstWait = actor.afk !== null && !actor.afk.graceUsed;
+    duration = firstWait ? AFK_GRACE_MS : DISCONNECTED_TIMEOUT_MS;
+    mode = firstWait ? 'g' : 'x';
   } else if (g.s.settings.turnTimer > 0) {
     duration = g.s.settings.turnTimer * 1000;
     mode = 'c';
@@ -1718,6 +1771,8 @@ function refreshDeadline(g: Ctx): void {
   }
   if (g.s.deadline && g.s.deadline.key === fullKey && g.s.deadline.playerId === actor.id) return;
   g.s.deadline = { at: g.now + duration, playerId: actor.id, key: fullKey };
+  // Votes to add time belong to one decision.
+  if (actor.afk) actor.afk.votes = [];
 }
 
 /**

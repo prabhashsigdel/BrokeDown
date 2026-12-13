@@ -15,7 +15,7 @@ export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export const PLAYER_COLORS = ['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#a855f7', '#f97316', '#14b8a6', '#ec4899'] as const;
 
 export const SETTING_OPTIONS = {
-  startingCash: [1000, 1500, 2000, 2500],
+  startingCash: [1000, 1500, 2000, 2500, 3000],
   maxRounds: [15, 20, 30, 0],
   turnTimer: [0, 30, 60, 90],
 } as const;
@@ -32,6 +32,21 @@ export interface SeatInfo {
   connected: boolean;
 }
 
+/** How long a vote to kick a player stays open. */
+export const KICK_VOTE_MS = 60_000;
+/** After a failed kick vote, nobody can start another against that player for this long. */
+export const KICK_COOLDOWN_MS = 180_000;
+
+/** An open vote to remove a player from a running game. */
+export interface KickVoteInfo {
+  targetId: PlayerId;
+  startedBy: PlayerId;
+  votes: PlayerId[];
+  /** Votes needed to kick: a majority of connected humans, and at least 2 if the target is connected. */
+  needed: number;
+  endsAt: number;
+}
+
 export interface RoomInfo {
   code: string;
   phase: RoomPhase;
@@ -40,6 +55,7 @@ export interface RoomInfo {
   settings: GameSettings;
   /** The seat of the person receiving this message. */
   you: PlayerId;
+  kickVote: KickVoteInfo | null;
 }
 
 export interface ChatMessage {
@@ -67,7 +83,8 @@ export interface JoinSuccess {
   token: string;
 }
 
-export type RemovedReason = 'kicked' | 'closed' | 'replaced';
+/** kicked: the host removed you in the lobby. votedOut: the other players voted you out mid-game. */
+export type RemovedReason = 'kicked' | 'votedOut' | 'closed' | 'replaced';
 
 export interface ClientToServerEvents {
   'room:create': (payload: { name: string }, ack: (res: Result<JoinSuccess>) => void) => void;
@@ -80,6 +97,8 @@ export interface ClientToServerEvents {
   'lobby:removeSeat': (payload: { playerId: PlayerId }, ack: (res: Result) => void) => void;
   'lobby:profile': (payload: { name?: string; color?: string }, ack: (res: Result) => void) => void;
   'lobby:start': (ack: (res: Result) => void) => void;
+  /** Start a vote to kick a player mid-game, or add your vote to the open one. */
+  'game:voteKick': (payload: { playerId: PlayerId }, ack: (res: Result) => void) => void;
   'game:action': (payload: { action: Action }, ack: (res: Result) => void) => void;
   'chat:send': (payload: { text: string }, ack: (res: Result) => void) => void;
 }

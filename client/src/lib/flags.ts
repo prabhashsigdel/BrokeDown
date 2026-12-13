@@ -2,6 +2,7 @@
 import ca from 'flag-icons/flags/4x3/ca.svg';
 import cl from 'flag-icons/flags/4x3/cl.svg';
 import cn from 'flag-icons/flags/4x3/cn.svg';
+import co from 'flag-icons/flags/4x3/co.svg';
 import dk from 'flag-icons/flags/4x3/dk.svg';
 import es from 'flag-icons/flags/4x3/es.svg';
 import et from 'flag-icons/flags/4x3/et.svg';
@@ -12,7 +13,6 @@ import it from 'flag-icons/flags/4x3/it.svg';
 import jp from 'flag-icons/flags/4x3/jp.svg';
 import ke from 'flag-icons/flags/4x3/ke.svg';
 import kr from 'flag-icons/flags/4x3/kr.svg';
-import lk from 'flag-icons/flags/4x3/lk.svg';
 import no from 'flag-icons/flags/4x3/no.svg';
 import np from 'flag-icons/flags/4x3/np.svg';
 import pe from 'flag-icons/flags/4x3/pe.svg';
@@ -22,4 +22,4 @@ import tz from 'flag-icons/flags/4x3/tz.svg';
 import us from 'flag-icons/flags/4x3/us.svg';
 import vn from 'flag-icons/flags/4x3/vn.svg';
 
-export const FLAGS: Record<string, string> = { ca, cl, cn, dk, es, et, gr, id, in: inFlag, it, jp, ke, kr, lk, no, np, pe, se, th, tz, us, vn };
+export const FLAGS: Record<string, string> = { ca, cl, cn, co, dk, es, et, gr, id, in: inFlag, it, jp, ke, kr, no, np, pe, se, th, tz, us, vn };

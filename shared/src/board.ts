@@ -12,15 +12,18 @@ function roundTo(value: number, step: number): number {
  *
  * Tuned with bot simulations (see shared/test/simulation.test.ts) so that a
  * 20-round, 4-player game regularly produces debt crises and some bankruptcies,
- * and an unlimited game ends in roughly 40-60 rounds.
+ * and an unlimited game ends in roughly 40-60 rounds. Last check, 300 games:
+ * bankruptcy in 23%, debt crisis in 69%, unlimited games median 48 rounds.
  */
 export function rentTable(price: number): number[] {
   const base = Math.max(2, Math.round(price * 0.12));
   const h1 = roundTo(price * 0.8, 5);
   const h2 = roundTo(h1 * 3, 5);
-  const h3 = roundTo(h2 * 2.6, 5);
-  const h4 = roundTo(h3 * 1.3, 5);
-  const hotel = roundTo(h4 * 1.25, 10);
+  // The top of the curve is kept flatter than the early houses, so one hotel landing
+  // hurts without ending a game on its own (USA hotel: $2,910 on $1,500 starting cash).
+  const h3 = roundTo(h2 * 2.2, 5);
+  const h4 = roundTo(h3 * 1.2, 5);
+  const hotel = roundTo(h4 * 1.15, 10);
   return [base, h1, h2, h3, h4, hotel];
 }
 
@@ -36,40 +39,40 @@ export const ENERGY_MULTIPLIERS = [5, 12] as const;
 
 export const BOARD: TileDef[] = [
   { index: 0, type: 'start', name: 'Start' },
-  country(1, 'Peru', 'pe', 'andes', 60, 50),
+  country(1, 'Nepal', 'np', 'southAsia', 60, 50),
   { index: 2, type: 'news', name: 'World News' },
-  country(3, 'Chile', 'cl', 'andes', 70, 50),
+  country(3, 'India', 'in', 'southAsia', 70, 50),
   { index: 4, type: 'tax', name: 'Income Tax', taxAmount: 150 },
   { index: 5, type: 'airport', name: 'Equator Airport', price: AIRPORT_PRICE },
-  country(6, 'Kenya', 'ke', 'eastAfrica', 100, 50),
+  country(6, 'Indonesia', 'id', 'southeastAsia', 180, 100),
   { index: 7, type: 'blackMarket', name: 'Black Market' },
-  country(8, 'Tanzania', 'tz', 'eastAfrica', 110, 50),
-  country(9, 'Ethiopia', 'et', 'eastAfrica', 120, 50),
+  country(8, 'Thailand', 'th', 'southeastAsia', 190, 100),
+  country(9, 'Vietnam', 'vn', 'southeastAsia', 210, 100),
   { index: 10, type: 'detained', name: 'Detained' },
-  country(11, 'Nepal', 'np', 'southAsia', 140, 100),
+  country(11, 'South Korea', 'kr', 'eastAsia', 260, 150),
   { index: 12, type: 'energy', name: 'Solar Farm', price: ENERGY_PRICE },
-  country(13, 'India', 'in', 'southAsia', 150, 100),
-  country(14, 'Sri Lanka', 'lk', 'southAsia', 170, 100),
+  country(13, 'Japan', 'jp', 'eastAsia', 270, 150),
+  country(14, 'China', 'cn', 'eastAsia', 290, 150),
   { index: 15, type: 'airport', name: 'Silk Road Airport', price: AIRPORT_PRICE },
-  country(16, 'Vietnam', 'vn', 'southeastAsia', 180, 100),
+  country(16, 'Denmark', 'dk', 'nordics', 300, 200),
   { index: 17, type: 'news', name: 'World News' },
-  country(18, 'Thailand', 'th', 'southeastAsia', 190, 100),
-  country(19, 'Indonesia', 'id', 'southeastAsia', 210, 100),
+  country(18, 'Sweden', 'se', 'nordics', 310, 200),
+  country(19, 'Norway', 'no', 'nordics', 330, 200),
   { index: 20, type: 'summit', name: 'World Summit' },
   country(21, 'Greece', 'gr', 'mediterranean', 220, 150),
   { index: 22, type: 'casino', name: 'Casino' },
-  country(23, 'Italy', 'it', 'mediterranean', 230, 150),
-  country(24, 'Spain', 'es', 'mediterranean', 250, 150),
+  country(23, 'Spain', 'es', 'mediterranean', 230, 150),
+  country(24, 'Italy', 'it', 'mediterranean', 250, 150),
   { index: 25, type: 'airport', name: 'Polar Airport', price: AIRPORT_PRICE },
-  country(26, 'Norway', 'no', 'nordics', 260, 150),
-  country(27, 'Sweden', 'se', 'nordics', 270, 150),
+  country(26, 'Ethiopia', 'et', 'eastAfrica', 100, 50),
+  country(27, 'Tanzania', 'tz', 'eastAfrica', 110, 50),
   { index: 28, type: 'energy', name: 'Oil Rig', price: ENERGY_PRICE },
-  country(29, 'Denmark', 'dk', 'nordics', 290, 150),
+  country(29, 'Kenya', 'ke', 'eastAfrica', 120, 50),
   { index: 30, type: 'deported', name: 'Deported' },
-  country(31, 'South Korea', 'kr', 'eastAsia', 300, 200),
-  country(32, 'China', 'cn', 'eastAsia', 310, 200),
+  country(31, 'Peru', 'pe', 'andes', 140, 100),
+  country(32, 'Colombia', 'co', 'andes', 150, 100),
   { index: 33, type: 'stock', name: 'Stock Exchange' },
-  country(34, 'Japan', 'jp', 'eastAsia', 330, 200),
+  country(34, 'Chile', 'cl', 'andes', 170, 100),
   { index: 35, type: 'airport', name: 'Atlantic Airport', price: AIRPORT_PRICE },
   { index: 36, type: 'news', name: 'World News' },
   country(37, 'Canada', 'ca', 'northAmerica', 360, 200),
@@ -83,13 +86,13 @@ export const DETAINED_INDEX = 10;
 export const DEPORTED_INDEX = 30;
 
 export const REGIONS: Record<RegionId, RegionDef> = {
-  andes: { id: 'andes', name: 'Andes', color: '#8d5a3b', tiles: [1, 3] },
-  eastAfrica: { id: 'eastAfrica', name: 'East Africa', color: '#3fb5c9', tiles: [6, 8, 9] },
-  southAsia: { id: 'southAsia', name: 'South Asia', color: '#d6489b', tiles: [11, 13, 14] },
-  southeastAsia: { id: 'southeastAsia', name: 'Southeast Asia', color: '#f28c28', tiles: [16, 18, 19] },
+  southAsia: { id: 'southAsia', name: 'South Asia', color: '#d6489b', tiles: [1, 3] },
+  southeastAsia: { id: 'southeastAsia', name: 'Southeast Asia', color: '#f28c28', tiles: [6, 8, 9] },
+  eastAsia: { id: 'eastAsia', name: 'East Asia', color: '#33a852', tiles: [11, 13, 14] },
+  nordics: { id: 'nordics', name: 'Nordics', color: '#e8c234', tiles: [16, 18, 19] },
   mediterranean: { id: 'mediterranean', name: 'Mediterranean', color: '#e04545', tiles: [21, 23, 24] },
-  nordics: { id: 'nordics', name: 'Nordics', color: '#e8c234', tiles: [26, 27, 29] },
-  eastAsia: { id: 'eastAsia', name: 'East Asia', color: '#33a852', tiles: [31, 32, 34] },
+  eastAfrica: { id: 'eastAfrica', name: 'East Africa', color: '#3fb5c9', tiles: [26, 27, 29] },
+  andes: { id: 'andes', name: 'Andes', color: '#8d5a3b', tiles: [31, 32, 34] },
   northAmerica: { id: 'northAmerica', name: 'North America', color: '#3a63d6', tiles: [37, 39] },
 };
 
@@ -155,6 +158,12 @@ export const STOCK_MAX_PRICE = 500;
 export const MAX_PENDING_TRADES_PER_PLAYER = 3;
 export const REACTION_TIMEOUT_MS = 12_000;
 export const DISCONNECTED_TIMEOUT_MS = 20_000;
+/** A player who drops out gets this long on their first decision before safe auto-play starts. */
+export const AFK_GRACE_MS = 60_000;
+/** Time added when the other players vote to wait longer for someone who dropped out. */
+export const AFK_EXTENSION_MS = 90_000;
+/** Votes can add time at most this many times per disconnect. */
+export const AFK_MAX_EXTENSIONS = 2;
 export const BOT_SAFETY_TIMEOUT_MS = 15_000;
 export const FINAL_ROUNDS_WARNING = 3;
 export const GHOST_COOLDOWN_ROUNDS = 2;

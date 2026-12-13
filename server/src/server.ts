@@ -73,6 +73,7 @@ const schemas = {
   }),
   addBot: z.object({ level: z.enum(['easy', 'normal']) }),
   removeSeat: z.object({ playerId: z.string().max(40) }),
+  voteKick: z.object({ playerId: z.string().max(40) }),
   profile: z.strictObject({ name: nameSchema.optional(), color: z.string().max(20).optional() }),
   // The engine validates every field of an action; here we only check its basic shape.
   action: z.object({ action: z.looseObject({ type: z.string().max(40) }) }),
@@ -328,6 +329,14 @@ export async function startGameServer(options: ServerOptions = {}): Promise<Game
       handle('lobby:start', null, () => {
         const { room, playerId } = currentRoom();
         room.start(playerId);
+      }),
+    );
+
+    socket.on(
+      'game:voteKick',
+      handle('game:voteKick', schemas.voteKick, ({ playerId: target }) => {
+        const { room, playerId } = currentRoom();
+        room.voteKick(playerId, target);
       }),
     );
 

@@ -12,7 +12,7 @@ export function EndScreen({ view, isHost, onClose }: { view: GameView; isHost: b
   return (
     <Modal
       title={<span className="flex items-center gap-2"><Trophy size={20} className="text-gold" /> Game over</span>}
-      accent="#fbbf24"
+      accent="#a3e635"
       onClose={onClose}
       footer={
         <>

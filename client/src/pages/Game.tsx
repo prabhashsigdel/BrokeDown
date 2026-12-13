@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { RoomInfo, Trade } from '@brokedown/shared';
 import { api, useStore } from '../net/store';
 import { Board } from '../game/Board';
+import { MyProperties } from '../game/MyProperties';
 import { CenterPanel } from '../game/CenterPanel';
 import { LeaseModal, OffersPanel, TradeModal } from '../game/Deals';
 import { AuctionDialog, PendingDialog } from '../game/Decisions';
@@ -16,12 +17,13 @@ import { ui, useUi } from '../game/uiStore';
 import { Button } from '../ui/Button';
 import { Chat } from '../ui/Chat';
 import { Logo } from '../ui/Logo';
+import { HowToPlayButton } from '../ui/HowToPlay';
 import { Modal } from '../ui/Modal';
 
 export function Game({ room }: { room: RoomInfo }) {
   const view = useStore((s) => s.game);
   const unread = useStore((s) => s.unreadChat);
-  const { selectedTile, tradeOpen, tradeWith, leaseTile, sidebarTab } = useUi();
+  const { selectedTile, tradeOpen, tradeWith, tradeTile, leaseTile, sidebarTab, tokensMoving } = useUi();
   const [counter, setCounter] = useState<Trade | null>(null);
   const [endOpen, setEndOpen] = useState(true);
   const [leaveOpen, setLeaveOpen] = useState(false);
@@ -46,7 +48,7 @@ export function Game({ room }: { room: RoomInfo }) {
           <button key={tab} onClick={() => ui.setTab(tab)} className={`flex flex-1 items-center justify-center gap-1.5 py-2.5 text-sm font-semibold transition ${sidebarTab === tab ? 'border-b-2 border-money text-ink' : 'text-muted hover:text-ink'}`}>
             {tab === 'log' ? <ScrollText size={15} /> : <MessageSquare size={15} />}
             {tab === 'log' ? 'Game log' : 'Chat'}
-            {tab === 'chat' && unread > 0 && <span className="rounded-full bg-money px-1.5 text-[10px] font-bold text-[#04130a]">{unread}</span>}
+            {tab === 'chat' && unread > 0 && <span className="rounded-full bg-lime px-1.5 text-[10px] font-bold text-black">{unread}</span>}
           </button>
         ))}
       </div>
@@ -55,13 +57,14 @@ export function Game({ room }: { room: RoomInfo }) {
   );
 
   return (
-    <div className="mx-auto flex min-h-full max-w-[1600px] flex-col px-2 py-2 sm:px-4 sm:py-3">
+    <div className="flex min-h-full flex-col px-2 py-2 sm:px-5 sm:py-3">
       <header className="mb-2 flex items-center justify-between gap-3 px-1">
         <div className="flex items-center gap-3">
           <Logo size="sm" />
           <span className="hidden rounded-md bg-panel-2 px-2 py-0.5 font-display text-xs font-semibold tracking-[0.2em] text-muted sm:inline">{room.code}</span>
         </div>
         <div className="flex items-center gap-1">
+          <HowToPlayButton />
           {canTrade && (
             <Button size="sm" icon={<ArrowLeftRight size={14} />} onClick={() => ui.openTrade(null)}>
               Trade
@@ -73,9 +76,16 @@ export function Game({ room }: { room: RoomInfo }) {
         </div>
       </header>
 
-      <div className="grid flex-1 gap-3 xl:grid-cols-[270px_minmax(0,1fr)_340px]">
-        <aside className="order-2 space-y-3 xl:order-1">
-          <PlayerList view={view} hostId={room.hostId} />
+      <div className="grid flex-1 gap-4 xl:grid-cols-[290px_minmax(0,1fr)_360px] 2xl:grid-cols-[340px_minmax(0,1fr)_420px]">
+        {/* Left column: players, your cards and your properties, filling the full height. */}
+        <aside className="order-2 flex flex-col gap-3 xl:order-1 xl:max-h-[calc(100dvh-4.5rem)]">
+          <PlayerList view={view} hostId={room.hostId} kickVote={room.kickVote} />
+          {me?.status === 'active' && (
+            <div className="rounded-2xl border border-line bg-panel/70 p-3">
+              <MyHand view={view} />
+            </div>
+          )}
+          <MyProperties view={view} />
         </aside>
 
         <main className="order-1 mx-auto w-full max-w-[min(100%,calc(100dvh-4.5rem))] xl:order-2">
@@ -88,18 +98,16 @@ export function Game({ room }: { room: RoomInfo }) {
           <DebtBar view={view} />
           <GhostBar view={view} />
           <OffersPanel view={view} onCounter={(t) => setCounter(t)} />
-          <div className="rounded-2xl border border-line bg-panel/70 p-3">
-            <MyHand view={view} />
-          </div>
           <div className="min-h-0 flex-1 xl:min-h-[260px]">{sidebar}</div>
         </aside>
       </div>
 
       {/* Dialogs */}
-      <AuctionDialog view={view} />
-      <PendingDialog view={view} />
+      {/* Decisions wait until the token has landed, so you see where you are first. */}
+      {!tokensMoving && <AuctionDialog view={view} />}
+      {!tokensMoving && <PendingDialog view={view} />}
       {selectedTile !== null && <PropertyModal view={view} tile={selectedTile} onClose={() => ui.selectTile(null)} />}
-      {tradeOpen && <TradeModal view={view} initialWith={tradeWith} onClose={() => ui.closeTrade()} />}
+      {tradeOpen && <TradeModal view={view} initialWith={tradeWith} initialTile={tradeTile} onClose={() => ui.closeTrade()} />}
       {counter && (
         <TradeModal
           view={view}

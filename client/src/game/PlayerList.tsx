@@ -1,25 +1,36 @@
-import { ArrowLeftRight, Bot, Crown, Ghost, Layers, Lock, WifiOff } from 'lucide-react';
-import { netWorth, propertiesOf, type GameView } from '@brokedown/shared';
+import { ArrowLeftRight, Bot, Crown, Ghost, Layers, Lock, UserX, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import { netWorth, propertiesOf, type GameView, type KickVoteInfo, type ViewPlayer } from '@brokedown/shared';
 import { money } from '../lib/format';
-import { asState } from './helpers';
+import { api } from '../net/store';
+import { Button } from '../ui/Button';
+import { Modal } from '../ui/Modal';
+import { secondsLeft, useServerNow } from '../ui/useNow';
+import { asState, playerById } from './helpers';
 import { ui } from './uiStore';
 
-export function PlayerList({ view, hostId }: { view: GameView; hostId: string }) {
+export function PlayerList({ view, hostId, kickVote }: { view: GameView; hostId: string; kickVote: KickVoteInfo | null }) {
   const state = asState(view);
   const order = view.order.map((id) => view.players.find((p) => p.id === id)).filter((p): p is NonNullable<typeof p> => !!p);
   const me = view.players.find((p) => p.id === view.you);
+  const [confirmKick, setConfirmKick] = useState<ViewPlayer | null>(null);
+  const playing = view.phase === 'playing';
+  const iCanVote = !!me && me.status !== 'left' && playing;
+
   return (
     <div className="space-y-1.5">
+      {kickVote && <KickVoteBanner view={view} vote={kickVote} />}
       {order.map((p) => {
-        const current = view.turn.playerId === p.id && view.phase === 'playing';
+        const current = view.turn.playerId === p.id && playing;
         const out = p.status !== 'active';
         const debt = view.debts.filter((d) => d.debtorId === p.id).reduce((s, d) => s + d.amount, 0);
         const props = propertiesOf(state, p.id).length;
-        const canTrade = me?.status === 'active' && !out && p.id !== view.you && view.phase === 'playing';
+        const canTrade = me?.status === 'active' && !out && p.id !== view.you && playing;
+        const canKick = iCanVote && !p.isBot && p.id !== view.you && p.status !== 'left' && !kickVote;
         return (
           <div
             key={p.id}
-            className={`relative overflow-hidden rounded-xl border px-3 py-2 transition ${current ? 'border-gold/60 bg-panel-2 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]' : 'border-line bg-panel/60'} ${out ? 'opacity-55' : ''}`}
+            className={`group relative overflow-hidden rounded-xl border px-3 py-2 transition-colors duration-150 ${current ? 'border-gold/60 bg-panel-2 shadow-[0_0_0_1px_rgba(251,191,36,0.25)]' : 'border-line bg-panel/60'} ${out ? 'opacity-55' : ''}`}
           >
             <span className="absolute inset-y-0 left-0 w-1" style={{ background: p.color }} />
             <div className="flex items-center gap-2">
@@ -30,7 +41,7 @@ export function PlayerList({ view, hostId }: { view: GameView; hostId: string })
                 <div className="flex items-center gap-1 truncate text-sm font-semibold">
                   <span className="truncate">{p.id === view.you ? `${p.name} (you)` : p.name}</span>
                   {p.id === hostId && <Crown size={12} className="shrink-0 text-gold" />}
-                  {!p.connected && !p.isBot && p.status === 'active' && <WifiOff size={12} className="shrink-0 text-danger" />}
+                  {!p.connected && !p.isBot && p.status === 'active' && <WifiOff size={12} className="shrink-0 text-danger" aria-label="Disconnected" />}
                 </div>
                 <div className="flex items-center gap-2 text-[11px] text-muted">
                   {p.status === 'ghost' ? (
@@ -66,14 +77,89 @@ export function PlayerList({ view, hostId }: { view: GameView; hostId: string })
               </div>
             </div>
             {debt > 0 && <div className="mt-1.5 rounded-md bg-danger/15 px-2 py-0.5 text-[11px] font-semibold text-[#fda4af]">In debt: owes {money(debt)}</div>}
-            {canTrade && (
-              <button onClick={() => ui.openTrade(p.id)} className="absolute bottom-1.5 right-24 hidden rounded-md p-1 text-faint transition hover:bg-white/5 hover:text-ink sm:block" title={`Trade with ${p.name}`} aria-label={`Trade with ${p.name}`}>
-                <ArrowLeftRight size={13} />
-              </button>
+
+            {/* Row actions: always shown on touch screens; with a mouse, on hover or keyboard focus. */}
+            {(canTrade || canKick) && (
+              <div className="mt-2 flex justify-end gap-1.5 [@media(hover:hover)]:hidden [@media(hover:hover)]:group-focus-within:flex [@media(hover:hover)]:group-hover:flex">
+                {canTrade && (
+                  <Button size="sm" className="!h-7" icon={<ArrowLeftRight size={13} />} onClick={() => ui.openTrade(p.id)} aria-label={`Trade with ${p.name}`}>
+                    Trade
+                  </Button>
+                )}
+                {canKick && (
+                  <Button size="sm" variant="ghost" className="!h-7" icon={<UserX size={13} />} onClick={() => setConfirmKick(p)} aria-label={`Vote to kick ${p.name}`}>
+                    Kick
+                  </Button>
+                )}
+              </div>
             )}
           </div>
         );
       })}
+
+      {confirmKick && (
+        <Modal
+          title={
+            <span className="flex items-center gap-2">
+              <UserX size={18} /> Vote to kick {confirmKick.name}?
+            </span>
+          }
+          onClose={() => setConfirmKick(null)}
+          width="sm"
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setConfirmKick(null)}>
+                Cancel
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  const target = confirmKick;
+                  setConfirmKick(null);
+                  void api.voteKick(target.id);
+                }}
+              >
+                Start the vote
+              </Button>
+            </>
+          }
+        >
+          <p className="text-sm leading-relaxed text-muted">
+            The other players have 60 seconds to agree. If the vote passes, {confirmKick.name} leaves the game: their properties go back to the bank and they can't rejoin.
+            {!confirmKick.connected && ' They are disconnected, so your vote may be enough on its own.'}
+          </p>
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+/** The open kick vote: who it's about, the count, time left, and a button for everyone who can still vote. */
+function KickVoteBanner({ view, vote }: { view: GameView; vote: KickVoteInfo }) {
+  const now = useServerNow(500);
+  const target = playerById(view, vote.targetId);
+  const starter = playerById(view, vote.startedBy);
+  const me = playerById(view, view.you);
+  if (!target) return null;
+  const voted = !!view.you && vote.votes.includes(view.you);
+  const isTarget = me?.id === target.id;
+  const canVote = !!me && !isTarget && me.status !== 'left' && !voted;
+  return (
+    <div className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm" role="status">
+      <div className="flex items-center gap-2 font-semibold">
+        <UserX size={15} className="shrink-0 text-[#fda4af]" />
+        <span className="min-w-0 flex-1">{isTarget ? 'The others are voting to kick you' : `Vote to kick ${target.name}`}</span>
+        <span className="text-xs tabular text-muted">{secondsLeft(vote.endsAt, now)}s</span>
+      </div>
+      <div className="mt-1 text-xs text-muted">
+        Started by {starter?.name ?? 'someone'} · {vote.votes.length}/{vote.needed} votes
+      </div>
+      {canVote && (
+        <Button size="sm" variant="danger" className="mt-2" block onClick={() => void api.voteKick(target.id)}>
+          Vote yes
+        </Button>
+      )}
+      {voted && !isTarget && <div className="mt-2 text-xs font-semibold text-[#fda4af]">You voted yes.</div>}
     </div>
   );
 }

@@ -1,6 +1,8 @@
 import { randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import {
   DEFAULT_SETTINGS,
+  KICK_COOLDOWN_MS,
+  KICK_VOTE_MS,
   MAX_PLAYERS,
   MIN_PLAYERS,
   PLAYER_COLORS,
@@ -17,6 +19,7 @@ import {
   type ChatMessage,
   type GameSettings,
   type GameState,
+  type KickVoteInfo,
   type PlayerId,
   type RemovedReason,
   type RoomInfo,
@@ -79,6 +82,10 @@ export class Room {
   private botTimer: NodeJS.Timeout | null = null;
   private graceTimer: NodeJS.Timeout | null = null;
   private closed = false;
+  private kickVote: Omit<KickVoteInfo, 'needed'> | null = null;
+  private kickTimer: NodeJS.Timeout | null = null;
+  /** Player id -> time until which nobody can start a new kick vote against them. */
+  private kickCooldown = new Map<PlayerId, number>();
 
   constructor(
     readonly code: string,
@@ -178,7 +185,11 @@ export class Room {
     if (this.phase !== 'lobby') throw new RoomError('Bots can only be added in the lobby');
     if (this.seats.length >= MAX_PLAYERS) throw new RoomError('This room is full');
     const botNames = ['Atlas', 'Nova', 'Echo', 'Orbit', 'Pixel', 'Rook', 'Sable', 'Zephyr'];
-    const name = this.uniqueName(`${botNames[randomInt(0, botNames.length)]} (bot)`);
+    // Prefer a bot name nobody at the table has yet, so two bots aren't both "Atlas".
+    const used = new Set(this.seats.map((s) => s.name.toLowerCase()));
+    const free = botNames.filter((n) => !used.has(`${n} (bot)`.toLowerCase()));
+    const pool = free.length > 0 ? free : botNames;
+    const name = this.uniqueName(`${pool[randomInt(0, pool.length)]} (bot)`);
     const seat: Seat = { id: this.newSeatId(), name, color: this.nextColor(), isBot: true, botLevel: level, token: null, socketId: null, disconnectedAt: null };
     this.seats.push(seat);
     this.touch();
@@ -263,11 +274,19 @@ export class Room {
       this.broadcastRoom();
       return;
     }
-    // Mid-game: forfeit. The seat stays so the standings still show them.
+    this.forfeitSeat(seat, 'closed');
+  }
+
+  /**
+   * Take a player out of a running game: they forfeit (properties back to the bank)
+   * and their rejoin link stops working. The seat stays so the standings still show them.
+   */
+  private forfeitSeat(seat: Seat, reason: RemovedReason): void {
     const socketId = seat.socketId;
     seat.socketId = null;
     seat.token = null;
-    if (socketId) this.transport.evict(socketId, 'closed');
+    if (socketId) this.transport.evict(socketId, reason);
+    if (this.kickVote?.targetId === seat.id) this.clearKickVote();
     this.applySystem({ type: 'leave', playerId: seat.id });
     if (seat.id === this.hostId) {
       const next = this.connectedHumans()[0];
@@ -278,6 +297,72 @@ export class Room {
     }
     this.broadcastRoom();
     this.checkEmpty();
+  }
+
+  // -------------------------------------------------------------------------
+  // Vote-kick
+  // -------------------------------------------------------------------------
+
+  /** Humans who can vote on kicking `targetId`: connected, still in the game, not the target. */
+  private kickVoters(targetId: PlayerId): Seat[] {
+    return this.connectedHumans().filter((s) => s.id !== targetId && s.token !== null && this.gamePlayer(s.id)?.status !== 'left');
+  }
+
+  /** A majority of the voters, and at least 2 votes unless the target has dropped out. */
+  private kickVotesNeeded(targetId: PlayerId): number {
+    const target = this.seat(targetId);
+    const majority = Math.floor(this.kickVoters(targetId).length / 2) + 1;
+    return target?.socketId ? Math.max(2, majority) : majority;
+  }
+
+  private gamePlayer(id: PlayerId) {
+    return this.game?.players.find((p) => p.id === id);
+  }
+
+  voteKick(voterId: PlayerId, targetId: PlayerId): void {
+    if (this.phase !== 'playing' || !this.game) throw new RoomError('You can only vote to kick during a game');
+    const voter = this.seat(voterId);
+    const target = this.seat(targetId);
+    if (!voter || !this.kickVoters(targetId).some((s) => s.id === voterId)) throw new RoomError('You cannot vote right now');
+    if (!target || target.isBot) throw new RoomError('Only human players can be kicked');
+    if (this.gamePlayer(targetId)?.status === 'left' || target.token === null) throw new RoomError('That player has already left');
+    const now = this.opts.clock.now();
+    if (this.kickVote && this.kickVote.targetId !== targetId) throw new RoomError('Another kick vote is already running');
+    if (!this.kickVote) {
+      const until = this.kickCooldown.get(targetId) ?? 0;
+      if (now < until) throw new RoomError(`A vote to kick ${target.name} just failed. Try again in ${Math.ceil((until - now) / 1000)}s`);
+      if (this.kickVoters(targetId).length < this.kickVotesNeeded(targetId)) throw new RoomError(`Not enough players online to kick ${target.name} while they are connected`);
+      this.kickVote = { targetId, startedBy: voterId, votes: [voterId], endsAt: now + KICK_VOTE_MS };
+      this.kickTimer = this.opts.clock.setTimeout(() => this.expireKickVote(), KICK_VOTE_MS);
+      this.systemChat(`${voter.name} started a vote to kick ${target.name}.`);
+    } else {
+      if (this.kickVote.votes.includes(voterId)) throw new RoomError('You already voted');
+      this.kickVote.votes.push(voterId);
+    }
+    this.touch();
+    if (this.kickVote.votes.length >= this.kickVotesNeeded(targetId)) {
+      this.systemChat(`${target.name} was removed from the game by vote.`);
+      this.clearKickVote();
+      this.forfeitSeat(target, 'votedOut');
+      return;
+    }
+    this.broadcastRoom();
+  }
+
+  private expireKickVote(): void {
+    this.kickTimer = null;
+    if (this.closed || !this.kickVote) return;
+    const target = this.seat(this.kickVote.targetId);
+    this.kickCooldown.set(this.kickVote.targetId, this.opts.clock.now() + KICK_COOLDOWN_MS);
+    this.kickVote = null;
+    if (target) this.systemChat(`The vote to kick ${target.name} failed.`);
+    this.broadcastRoom();
+  }
+
+  private clearKickVote(): void {
+    this.opts.clock.clearTimeout(this.kickTimer);
+    this.kickTimer = null;
+    this.kickVote = null;
   }
 
   private scheduleGraceSweep(): void {
@@ -368,6 +453,7 @@ export class Room {
     if (!game) return;
     if (game.phase === 'ended' && this.phase === 'playing') {
       this.phase = 'ended';
+      this.clearKickVote();
       this.systemChat('The game is over.');
       this.broadcastRoom();
     }
@@ -432,6 +518,7 @@ export class Room {
   close(): void {
     this.closed = true;
     this.stopTimers();
+    this.clearKickVote();
     this.opts.clock.clearTimeout(this.graceTimer);
     for (const seat of this.seats) if (seat.socketId) this.transport.evict(seat.socketId, 'closed');
   }
@@ -466,6 +553,7 @@ export class Room {
       hostId: this.hostId,
       settings: { ...this.settings },
       you: forId,
+      kickVote: this.kickVote && this.phase === 'playing' ? { ...this.kickVote, votes: [...this.kickVote.votes], needed: this.kickVotesNeeded(this.kickVote.targetId) } : null,
       seats: this.seats.map((s) => ({
         id: s.id,
         name: s.name,

@@ -6,6 +6,7 @@ import { money } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Chat } from '../ui/Chat';
 import { Logo } from '../ui/Logo';
+import { HowToPlayButton } from '../ui/HowToPlay';
 
 function Segmented<T extends number | boolean>({ value, options, onChange, label, format, disabled }: { value: T; options: readonly T[]; onChange: (v: T) => void; label: string; format: (v: T) => string; disabled: boolean }) {
   return (
@@ -54,20 +55,23 @@ export function Lobby({ room }: { room: RoomInfo }) {
   };
 
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col px-4 py-6 sm:px-6">
+    <div className="flex min-h-full flex-col px-4 py-6 sm:px-8 xl:px-14">
       <header className="mb-6 flex items-center justify-between gap-3">
         <Logo />
-        <Button variant="ghost" size="sm" icon={<LogOut size={15} />} onClick={() => void api.leaveRoom()}>
-          Leave
-        </Button>
+        <div className="flex items-center gap-1">
+          <HowToPlayButton />
+          <Button variant="ghost" size="sm" icon={<LogOut size={15} />} onClick={() => void api.leaveRoom()}>
+            Leave
+          </Button>
+        </div>
       </header>
 
-      <div className="grid flex-1 gap-5 lg:grid-cols-[1fr_340px]">
+      <div className="grid flex-1 gap-5 lg:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_460px]">
         <div className="space-y-5">
           <section className="flex flex-col gap-4 rounded-3xl border border-line-strong bg-panel/80 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
             <div>
               <div className="text-xs font-semibold uppercase tracking-wider text-muted">Room code</div>
-              <div className="font-display text-4xl font-bold tracking-[0.25em] text-gold">{room.code}</div>
+              <div className="font-display text-4xl font-bold tracking-[0.25em] text-ink">{room.code}</div>
             </div>
             <div className="flex flex-col gap-2 sm:items-end">
               <Button variant={copied ? 'primary' : 'secondary'} icon={copied ? <Check size={16} /> : <Copy size={16} />} onClick={() => void copy()}>

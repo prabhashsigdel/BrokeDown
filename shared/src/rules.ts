@@ -70,6 +70,12 @@ export function ownsWholeGroup(state: GameState, ownerId: PlayerId, index: numbe
   return groupOf(index).every((i) => tileState(state, i).owner === ownerId);
 }
 
+/** "A", "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
 export function groupHasBuildings(state: GameState, index: number): boolean {
   return groupOf(index).some((i) => tileState(state, i).level > 0);
 }
@@ -183,6 +189,22 @@ export function hasLeaseOfferOnTile(state: GameState, index: number): boolean {
   return state.leases.some((l) => l.tile === index && l.status === 'offered');
 }
 
+/**
+ * A lease (offered, active or awaiting the buy decision) with a buy option on any
+ * country in the same region. A buy option can move a country out of its region,
+ * so the region must stay free of buildings while one exists.
+ */
+export function buyOptionLeaseInGroup(state: GameState, index: number): Lease | undefined {
+  const group = groupOf(index);
+  return state.leases.find((l) => l.buyout !== null && group.includes(l.tile));
+}
+
+/** Why a lease on this property cannot include a buy option, or null if it can. */
+export function leaseBuyOptionBlocker(state: GameState, index: number): string | null {
+  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this region before offering a buy option';
+  return null;
+}
+
 /** Cash the player can spend: cash minus a bid they are currently leading an auction with. */
 export function availableCash(state: GameState, playerId: PlayerId): number {
   const p = getPlayer(state, playerId);
@@ -204,11 +226,21 @@ export function buildBlocker(state: GameState, playerId: PlayerId, index: number
   const own = ownedBy(state, playerId, index);
   if (own) return own;
   if (tileDef(index).type !== 'country') return 'You can only build on countries';
-  if (!ownsWholeGroup(state, playerId, index)) return 'You need the whole region to build';
+  if (!ownsWholeGroup(state, playerId, index)) {
+    const missing = groupOf(index).filter((i) => tileState(state, i).owner !== playerId).map((i) => tileDef(i).name);
+    return `You need the whole region to build: you're missing ${listNames(missing)}`;
+  }
   const group = groupOf(index);
   if (group.some((i) => tileState(state, i).mortgaged)) return 'Lift the mortgages in this region first';
   const t = tileState(state, index);
   if (t.leaseId) return 'You cannot build on a leased property';
+  const optionLease = buyOptionLeaseInGroup(state, index);
+  if (optionLease) {
+    const leased = tileDef(optionLease.tile).name;
+    return optionLease.status === 'offered'
+      ? `Your lease offer on ${leased} has a buy option. Cancel it to build in this region`
+      : `${leased} is leased with a buy option. You can build in this region once the lease ends`;
+  }
   if (t.level >= MAX_LEVEL) return 'This property already has a hotel';
   const minLevel = Math.min(...group.map((i) => tileState(state, i).level));
   if (t.level > minLevel) return 'Build evenly: upgrade the other properties in this region first';

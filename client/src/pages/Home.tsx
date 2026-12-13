@@ -5,6 +5,7 @@ import { api, useStore } from '../net/store';
 import { loadName, saveName } from '../net/session';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
+import { HowToPlayButton } from '../ui/HowToPlay';
 
 const FEATURES = [
   { icon: Handshake, title: 'Lease & auction', text: 'Rent out your countries for steady cash, add a buy option, or auction land to the highest bidder.' },
@@ -49,7 +50,6 @@ export function Home() {
         value={name}
         onChange={(e) => setName(e.target.value)}
         maxLength={NAME_MAX_LENGTH}
-        placeholder="e.g. Prab"
         autoComplete="nickname"
         className="h-12 w-full rounded-xl border border-line-strong bg-bg/60 px-4 text-base outline-none transition placeholder:text-faint focus:border-money/70 focus:ring-2 focus:ring-money/20"
       />
@@ -57,39 +57,31 @@ export function Home() {
   );
 
   return (
-    <div className="mx-auto flex min-h-full max-w-6xl flex-col px-4 py-8 sm:px-6 sm:py-14">
-      <header className="mb-10 flex items-center justify-between">
-        <Logo />
-        <span className="hidden text-sm text-muted sm:block">Free • No sign-up • 2–6 players</span>
+    // Full-width layout: hero and form share the first screen, features run across the bottom.
+    <div className="flex min-h-full flex-col px-5 py-8 sm:px-10 sm:py-10 xl:px-20">
+      <header className="flex items-center justify-between">
+        <Logo size="md" />
+        <HowToPlayButton size="md" />
       </header>
 
-      <div className="grid flex-1 items-start gap-10 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid flex-1 items-center gap-12 py-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(360px,520px)] lg:gap-16 xl:gap-24">
         <section>
-          <h1 className="font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-6xl">
+          <h1 className="font-display text-5xl font-bold leading-[1.02] tracking-[-0.03em] sm:text-7xl xl:text-[5.75rem]">
             Buy the world.
             <br />
-            <span className="bg-gradient-to-r from-money to-gold bg-clip-text text-transparent">Bankrupt your friends.</span>
+            Bankrupt your friends.
           </h1>
-          <p className="mt-5 max-w-lg text-lg text-muted">
+          <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted xl:text-xl">
             An online board game about countries, cash and bad decisions. Trade, lease, auction and sabotage your way to the top before the clock runs out.
           </p>
-          <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            {FEATURES.map((f) => (
-              <div key={f.title} className="rounded-2xl border border-line bg-panel/60 p-4">
-                <f.icon size={20} className="mb-2 text-money" />
-                <div className="font-semibold">{f.title}</div>
-                <div className="mt-1 text-sm leading-relaxed text-muted">{f.text}</div>
-              </div>
-            ))}
-          </div>
         </section>
 
-        <section className="rounded-3xl border border-line-strong bg-panel/80 p-6 shadow-2xl backdrop-blur sm:p-8">
+        <section className="rounded-3xl border border-line-strong bg-panel p-6 sm:p-8 xl:p-10">
           {inviteCode ? (
             <form onSubmit={onJoin} className="space-y-5">
               <div>
                 <div className="text-sm text-muted">You've been invited to room</div>
-                <div className="mt-1 font-display text-3xl font-bold tracking-[0.2em] text-gold">{inviteCode}</div>
+                <div className="mt-1 font-display text-3xl font-bold tracking-[0.2em] text-ink">{inviteCode}</div>
               </div>
               {nameInput}
               <Button type="submit" variant="primary" size="lg" block disabled={!ready || !cleaned} icon={<Users size={18} />}>
@@ -127,6 +119,16 @@ export function Home() {
             </div>
           )}
         </section>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {FEATURES.map((f) => (
+          <div key={f.title} className="rounded-2xl border border-line bg-panel p-5">
+            <f.icon size={22} className="mb-3 text-money" />
+            <div className="font-semibold">{f.title}</div>
+            <div className="mt-1 text-sm leading-relaxed text-muted">{f.text}</div>
+          </div>
+        ))}
       </div>
     </div>
   );
