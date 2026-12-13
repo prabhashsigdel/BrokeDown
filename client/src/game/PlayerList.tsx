@@ -1,7 +1,7 @@
 import { ArrowLeftRight, Bot, Crown, Ghost, Layers, Lock, UserX, WifiOff } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { netWorth, propertiesOf, type GameView, type KickVoteInfo, type ViewPlayer } from '@brokedown/shared';
-import { money } from '../lib/format';
+import { money, signedMoney } from '../lib/format';
 import { api } from '../net/store';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
@@ -16,6 +16,7 @@ export function PlayerList({ view, hostId, kickVote }: { view: GameView; hostId:
   const [confirmKick, setConfirmKick] = useState<ViewPlayer | null>(null);
   const playing = view.phase === 'playing';
   const iCanVote = !!me && me.status !== 'left' && playing;
+  const floaters = useCashFloaters(view);
 
   return (
     <div className="space-y-1.5">
@@ -63,7 +64,16 @@ export function PlayerList({ view, hostId, kickVote }: { view: GameView; hostId:
                   )}
                 </div>
               </div>
-              <div className="text-right">
+              <div className="relative text-right">
+                {(floaters[p.id] ?? []).map((f) => (
+                  <span
+                    key={f.id}
+                    aria-hidden
+                    className={`pointer-events-none absolute right-full top-0 mr-2 whitespace-nowrap animate-[cash-float_1.6s_var(--ease-out-strong)_forwards] font-display text-sm font-bold tabular ${f.delta > 0 ? 'text-lime' : 'text-[#fda4af]'}`}
+                  >
+                    {signedMoney(f.delta)}
+                  </span>
+                ))}
                 {p.status === 'active' ? (
                   <>
                     <div className="font-display text-sm font-bold tabular text-money">{money(p.cash)}</div>
@@ -162,4 +172,40 @@ function KickVoteBanner({ view, vote }: { view: GameView; vote: KickVoteInfo }) 
       {voted && !isTarget && <div className="mt-2 text-xs font-semibold text-[#fda4af]">You voted yes.</div>}
     </div>
   );
+}
+
+interface Floater {
+  id: number;
+  delta: number;
+}
+const FLOAT_MS = 1600;
+
+/** Every change in a player's cash, as a short "+$50" / "-$50" that floats up from their row. */
+function useCashFloaters(view: GameView): Record<string, Floater[]> {
+  const [floaters, setFloaters] = useState<Record<string, Floater[]>>({});
+  const prev = useRef<Record<string, number> | null>(null);
+  const serial = useRef(0);
+  const cashKey = view.players.map((p) => `${p.id}:${p.cash}`).join('|');
+  useEffect(() => {
+    const now: Record<string, number> = Object.fromEntries(view.players.map((p) => [p.id, p.cash]));
+    const before = prev.current;
+    prev.current = now;
+    if (!before) return; // first render: nothing changed yet
+    const added: Record<string, Floater[]> = {};
+    for (const [id, cash] of Object.entries(now)) {
+      const delta = cash - (before[id] ?? cash);
+      if (delta !== 0) added[id] = [{ id: ++serial.current, delta }];
+    }
+    if (Object.keys(added).length === 0) return;
+    const ids = new Set(Object.values(added).flat().map((f) => f.id));
+    setFloaters((f) => {
+      const next = { ...f };
+      for (const [pid, list] of Object.entries(added)) next[pid] = [...(next[pid] ?? []), ...list];
+      return next;
+    });
+    window.setTimeout(() => {
+      setFloaters((f) => Object.fromEntries(Object.entries(f).map(([pid, list]) => [pid, list.filter((x) => !ids.has(x.id))])));
+    }, FLOAT_MS);
+  }, [cashKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return floaters;
 }

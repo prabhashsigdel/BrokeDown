@@ -1,5 +1,5 @@
 import { ArrowLeftRight, Check, Key, Send, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   LEASE_MAX_ROUNDS,
   LEASE_MIN_ROUNDS,
@@ -18,6 +18,7 @@ import { money } from '../lib/format';
 import { api } from '../net/store';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { useServerNow } from '../ui/useNow';
 import { asState, playerById } from './helpers';
 
 function TileChip({ tile, selected, disabled, reason, onToggle }: { tile: number; selected: boolean; disabled?: boolean; reason?: string | null; onToggle?: () => void }) {
@@ -315,3 +316,85 @@ export function OffersPanel({ view, onCounter }: { view: GameView; onCounter: (t
   );
 }
 
+
+/** How long an incoming trade can sit unanswered before we remind the player once. */
+const TRADE_REMINDER_MS = 60_000;
+
+/**
+ * Pops up a trade offer the moment it arrives. Only one popup at a time: offers that
+ * arrive while one is open just wait in the Offers panel. An offer left unanswered for
+ * a minute pops up once more as a reminder.
+ */
+export function IncomingTradePopup({ view, paused, onCounter }: { view: GameView; paused: boolean; onCounter: (t: Trade) => void }) {
+  const incoming = view.trades.filter((t) => t.toId === view.you).sort((a, b) => a.createdAt - b.createdAt);
+  const [popup, setPopup] = useState<{ id: string; reminder: boolean } | null>(null);
+  const known = useRef<Set<string> | null>(null);
+  const reminded = useRef(new Set<string>());
+  const now = useServerNow(2000, incoming.length > 0);
+  const ids = incoming.map((t) => t.id).join('|');
+
+  // New offers: pop up the first one if nothing is open; the rest wait in the Offers panel.
+  useEffect(() => {
+    const seen = known.current;
+    known.current = new Set(incoming.map((t) => t.id));
+    if (!seen) return; // offers that were already there when the game loaded don't pop up
+    const fresh = incoming.filter((t) => !seen.has(t.id));
+    if (fresh.length > 0) setPopup((p) => p ?? { id: fresh[0]!.id, reminder: false });
+    // Close the popup if its offer was answered, cancelled or became invalid.
+    setPopup((p) => (p && !incoming.some((t) => t.id === p.id) ? null : p));
+  }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // One reminder per offer after a minute without an answer.
+  useEffect(() => {
+    if (popup) return;
+    const due = incoming.find((t) => now - t.createdAt >= TRADE_REMINDER_MS && !reminded.current.has(t.id));
+    if (!due) return;
+    reminded.current.add(due.id);
+    setPopup({ id: due.id, reminder: true });
+  }, [now, popup, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const trade = popup ? incoming.find((t) => t.id === popup.id) : undefined;
+  if (!trade || paused) return null;
+  const from = playerById(view, trade.fromId);
+  const close = () => setPopup(null);
+  const respond = (accept: boolean) => {
+    close();
+    void api.act({ type: 'respondTrade', tradeId: trade.id, accept });
+  };
+  return (
+    <Modal
+      title={
+        <span className="flex items-center gap-2">
+          <ArrowLeftRight size={18} className="text-lime" /> {popup?.reminder ? 'You have a pending trade request' : `Trade offer from ${from?.name ?? 'a player'}`}
+        </span>
+      }
+      onClose={close}
+      width="md"
+      footer={
+        <>
+          <Button variant="ghost" className="mr-auto" onClick={close}>
+            Later
+          </Button>
+          <Button variant="ghost" icon={<X size={15} />} onClick={() => respond(false)}>
+            Decline
+          </Button>
+          <Button
+            icon={<ArrowLeftRight size={15} />}
+            onClick={() => {
+              close();
+              onCounter(trade);
+            }}
+          >
+            Counter
+          </Button>
+          <Button variant="primary" icon={<Check size={15} />} onClick={() => respond(true)}>
+            Accept
+          </Button>
+        </>
+      }
+    >
+      <TradeSummary view={view} trade={trade} forMe />
+      {incoming.length > 1 && <p className="mt-3 text-xs text-muted">{incoming.length - 1} more offer{incoming.length > 2 ? 's' : ''} waiting in the Offers panel.</p>}
+    </Modal>
+  );
+}

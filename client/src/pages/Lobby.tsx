@@ -1,5 +1,5 @@
 import { Bot, Check, Copy, Crown, LogOut, Play, UserMinus, Wifi, WifiOff } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MAX_PLAYERS, MIN_PLAYERS, PLAYER_COLORS, SETTING_OPTIONS, cleanName, type RoomInfo } from '@brokedown/shared';
 import { api, toast } from '../net/store';
 import { money } from '../lib/format';
@@ -8,7 +8,11 @@ import { Chat } from '../ui/Chat';
 import { Logo } from '../ui/Logo';
 import { HowToPlayButton } from '../ui/HowToPlay';
 
-function Segmented<T extends number | boolean>({ value, options, onChange, label, format, disabled }: { value: T; options: readonly T[]; onChange: (v: T) => void; label: string; format: (v: T) => string; disabled: boolean }) {
+function Segmented<T extends number | boolean>({ value, options, onChange, label, format, disabled }: { value: T; options: readonly T[]; onChange: (v: T) => Promise<boolean>; label: string; format: (v: T) => string; disabled: boolean }) {
+  // Show the new choice straight away; the server's answer confirms it (or puts it back).
+  const [pending, setPending] = useState<T | null>(null);
+  useEffect(() => setPending(null), [value]);
+  const shown = pending ?? value;
   return (
     <div>
       <div className="mb-1.5 text-xs font-semibold uppercase tracking-wider text-muted">{label}</div>
@@ -17,8 +21,12 @@ function Segmented<T extends number | boolean>({ value, options, onChange, label
           <button
             key={String(o)}
             disabled={disabled}
-            onClick={() => o !== value && onChange(o)}
-            className={`h-9 rounded-lg text-sm font-semibold transition ${o === value ? 'bg-panel-3 text-ink shadow' : 'text-muted hover:text-ink disabled:hover:text-muted'}`}
+            onClick={() => {
+              if (o === shown) return;
+              setPending(o);
+              void onChange(o).then((ok) => !ok && setPending(null));
+            }}
+            className={`h-9 rounded-lg text-sm font-semibold transition-colors duration-100 ${o === shown ? 'bg-panel-3 text-ink shadow' : 'text-muted hover:text-ink disabled:hover:text-muted'}`}
           >
             {format(o)}
           </button>
@@ -168,10 +176,10 @@ export function Lobby({ room }: { room: RoomInfo }) {
               Game settings {!isHost && <span className="text-sm font-normal text-muted">(set by the host)</span>}
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
-              <Segmented label="Round limit" value={room.settings.maxRounds} options={SETTING_OPTIONS.maxRounds} format={(v) => (v === 0 ? 'Unlimited' : `${v}`)} onChange={(v) => void api.updateSettings({ maxRounds: v })} disabled={!isHost} />
-              <Segmented label="Starting cash" value={room.settings.startingCash} options={SETTING_OPTIONS.startingCash} format={(v) => money(v)} onChange={(v) => void api.updateSettings({ startingCash: v })} disabled={!isHost} />
-              <Segmented label="Turn timer" value={room.settings.turnTimer} options={SETTING_OPTIONS.turnTimer} format={(v) => (v === 0 ? 'Off' : `${v}s`)} onChange={(v) => void api.updateSettings({ turnTimer: v })} disabled={!isHost} />
-              <Segmented label="Auctions" value={room.settings.auctions} options={[true, false] as const} format={(v) => (v ? 'On' : 'Off')} onChange={(v) => void api.updateSettings({ auctions: v })} disabled={!isHost} />
+              <Segmented label="Round limit" value={room.settings.maxRounds} options={SETTING_OPTIONS.maxRounds} format={(v) => (v === 0 ? 'Unlimited' : `${v}`)} onChange={(v) => api.updateSettings({ maxRounds: v })} disabled={!isHost} />
+              <Segmented label="Starting cash" value={room.settings.startingCash} options={SETTING_OPTIONS.startingCash} format={(v) => money(v)} onChange={(v) => api.updateSettings({ startingCash: v })} disabled={!isHost} />
+              <Segmented label="Turn timer" value={room.settings.turnTimer} options={SETTING_OPTIONS.turnTimer} format={(v) => (v === 0 ? 'Off' : `${v}s`)} onChange={(v) => api.updateSettings({ turnTimer: v })} disabled={!isHost} />
+              <Segmented label="Auctions" value={room.settings.auctions} options={[true, false] as const} format={(v) => (v ? 'On' : 'Off')} onChange={(v) => api.updateSettings({ auctions: v })} disabled={!isHost} />
             </div>
           </section>
 

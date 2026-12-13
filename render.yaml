@@ -4,6 +4,9 @@ services:
   - type: web
     name: brokedown
     runtime: node
+    # Closest Render region to Nepal. Render can't move an existing service to another
+    # region: create a new service from this file and delete the old one.
+    region: singapore
     # Free instances sleep after 15 minutes without traffic, and a restart or sleep
     # ends every game in progress (rooms live in memory). Pick a paid plan to avoid that.
     plan: free

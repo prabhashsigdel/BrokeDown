@@ -1,6 +1,6 @@
 import { Building2, Coins, Ghost, Key, Landmark, Lock, Newspaper, Plane, PlaneTakeoff, Play, Plug, ShoppingBag, TrendingUp, Zap, type LucideIcon } from 'lucide-react';
 import type { CSSProperties, ReactNode } from 'react';
-import { REGIONS, START_SALARY, activeEffects, calcRent, tileDef, type Effect, type GameView, type TileDef } from '@brokedown/shared';
+import { START_SALARY, activeEffects, calcRent, tileDef, type Effect, type GameView, type TileDef } from '@brokedown/shared';
 import { FLAGS } from '../lib/flags';
 import { money, textOn } from '../lib/format';
 import { asState, playerById } from './helpers';
@@ -88,7 +88,6 @@ export function Tile({ view, index, highlight, landedColor, onClick }: TileProps
   const lease = ts?.leaseId ? view.leases.find((l) => l.id === ts.leaseId) : undefined;
   const tenant = playerById(view, lease?.tenantId);
   const fx = tileEffects(view, index);
-  const regionColor = def.region ? REGIONS[def.region].color : undefined;
 
   const interactive =
     highlight === 'pickable' ? 'z-10 cursor-pointer ring-2 ring-gold animate-pulse-ring' : highlight === 'dim' ? 'opacity-35' : 'cursor-pointer hover:z-10 hover:brightness-125';
@@ -111,7 +110,7 @@ export function Tile({ view, index, highlight, landedColor, onClick }: TileProps
         type="button"
         onClick={onClick}
         className={`${base} flex flex-col items-center justify-center border border-white/35`}
-        style={{ ...gridStyle, background: `radial-gradient(120% 90% at 50% 38%, ${c.color}2e, #0e0e0e 72%)` }}
+        style={{ ...gridStyle, background: '#0b0b0b' }}
         aria-label={`${def.name}. ${c.sub}`}
       >
         <span className="grid h-[36cqh] w-[36cqh] shrink-0 place-items-center rounded-[22%] shadow-[0_6px_14px_rgba(0,0,0,0.45)]" style={{ background: `linear-gradient(160deg, ${c.color}, ${c.color}99)` }}>
@@ -128,8 +127,8 @@ export function Tile({ view, index, highlight, landedColor, onClick }: TileProps
 
   const pill = pillText(view, def, !!owner, !!ts?.mortgaged);
   const buildings = ts && ts.level > 0 ? ts.level : 0;
-  const tint = regionColor ?? SPECIAL[def.type]?.color;
-  const background = `linear-gradient(${TINT_ANGLE[side]}, ${tint ? `${tint}26` : 'transparent'}, transparent 70%), #0e0e0e`;
+  // Plain black until someone owns it; then a faint wash of the owner's colour.
+  const background = owner ? `linear-gradient(${TINT_ANGLE[side]}, ${owner.color}33, transparent 75%), #0b0b0b` : '#0b0b0b';
 
   return (
     <button
@@ -153,9 +152,8 @@ export function Tile({ view, index, highlight, landedColor, onClick }: TileProps
         {/* Too small to read on phones: only the flag or icon and the strip stay; tap for details. */}
         <span className="line-clamp-2 w-full @max-[44px]:hidden px-[4cqw] text-center font-tile text-[max(10px,20cqw)] font-bold leading-[1.02] text-ink [overflow-wrap:anywhere]">{def.name}</span>
         <TileArt def={def} />
-        {/* Inner-edge strip: the region colour, or the owner's colour once someone owns it.
-            The faint tile tint keeps showing the region either way. */}
-        <span className={`flex w-full items-center justify-center gap-[3cqw] ${owner ? 'h-[10cqh]' : 'h-[7cqh]'}`} style={{ background: owner?.color ?? regionColor ?? 'transparent' }}>
+        {/* Inner-edge strip: only owned tiles get one, in the owner's colour. Buildings sit on it. */}
+        <span className={`flex w-full items-center justify-center gap-[3cqw] ${owner ? 'h-[10cqh]' : 'h-[7cqh]'}`} style={{ background: owner?.color ?? 'transparent' }}>
           {buildings === 5 && <span className="h-[150%] w-[34cqw] rounded-[2px] bg-[#ef4444] ring-1 ring-black/50" title="Hotel" />}
           {buildings > 0 && buildings < 5 && Array.from({ length: buildings }, (_, i) => <span key={i} className="aspect-square h-[150%] rounded-[2px] bg-[#22c55e] ring-1 ring-black/50" />)}
         </span>

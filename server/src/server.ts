@@ -124,6 +124,9 @@ export async function startGameServer(options: ServerOptions = {}): Promise<Game
   const io = new Server<ClientToServerEvents, ServerToClientEvents, Record<string, never>, SocketData>(http, {
     maxHttpBufferSize: 32 * 1024,
     serveClient: false,
+    // Game updates are ~20 KB late in a game and very repetitive; compressing anything
+    // over 1 KB cuts them to ~4 KB, which matters on slow or far-away connections.
+    perMessageDeflate: { threshold: 1024 },
     cors: options.corsOrigins?.length ? { origin: options.corsOrigins } : undefined,
   });
 

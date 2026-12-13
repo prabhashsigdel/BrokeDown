@@ -5,7 +5,7 @@ import { api, useStore } from '../net/store';
 import { Board } from '../game/Board';
 import { MyProperties } from '../game/MyProperties';
 import { CenterPanel } from '../game/CenterPanel';
-import { LeaseModal, OffersPanel, TradeModal } from '../game/Deals';
+import { IncomingTradePopup, LeaseModal, OffersPanel, TradeModal } from '../game/Deals';
 import { AuctionDialog, PendingDialog } from '../game/Decisions';
 import { EndScreen } from '../game/EndScreen';
 import { GameLog } from '../game/Log';
@@ -106,6 +106,8 @@ export function Game({ room }: { room: RoomInfo }) {
       {/* Decisions wait until the token has landed, so you see where you are first. */}
       {!tokensMoving && <AuctionDialog view={view} />}
       {!tokensMoving && <PendingDialog view={view} />}
+      {/* Waits while a token moves or while you have a decision of your own open. */}
+      <IncomingTradePopup view={view} paused={tokensMoving || view.pending?.playerId === view.you || !!counter || tradeOpen} onCounter={(t) => setCounter(t)} />
       {selectedTile !== null && <PropertyModal view={view} tile={selectedTile} onClose={() => ui.selectTile(null)} />}
       {tradeOpen && <TradeModal view={view} initialWith={tradeWith} initialTile={tradeTile} onClose={() => ui.closeTrade()} />}
       {counter && (

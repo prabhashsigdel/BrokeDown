@@ -10,7 +10,22 @@ export function useAnimatedPositions(targets: Record<string, number>, stepMs = 1
   const targetsRef = useRef(targets);
   targetsRef.current = targets;
 
+  // Browsers slow timers right down in background tabs, so walking there would leave
+  // tokens (and the popups waiting for them) far behind. Jump straight to the target
+  // while hidden, and when the tab comes back.
   useEffect(() => {
+    const snap = () => {
+      if (document.hidden) setShown({ ...targetsRef.current });
+    };
+    document.addEventListener('visibilitychange', snap);
+    return () => document.removeEventListener('visibilitychange', snap);
+  }, []);
+
+  useEffect(() => {
+    if (document.hidden) {
+      setShown({ ...targets });
+      return;
+    }
     setShown((prev) => {
       const next = { ...prev };
       let changed = false;

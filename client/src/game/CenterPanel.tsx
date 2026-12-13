@@ -1,6 +1,6 @@
 import { Dices, DoorOpen, Hourglass, Newspaper, SkipForward, Timer, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AFK_EXTENSION_MS, AFK_MAX_EXTENSIONS, JAIL_FINE, activeEffects, afkVoters, afkVotesNeeded, availableCash, isFinalRounds, type GameView } from '@brokedown/shared';
+import { AFK_EXTENSION_MS, AFK_MAX_EXTENSIONS, JAIL_FINE, activeEffects, afkVoters, afkVotesNeeded, availableCash, isFinalRounds, type Action, type GameView } from '@brokedown/shared';
 import { api } from '../net/store';
 import { money } from '../lib/format';
 import { Button } from '../ui/Button';
@@ -33,6 +33,22 @@ export function CenterPanel({ view }: { view: GameView }) {
   const dl = view.deadline;
   const timeLeft = dl ? secondsLeft(dl.at, now) : null;
   const dice = view.turn.lastDice;
+  // Instant feedback: the moment you click, buttons lock and the dice start tumbling.
+  // Both clear as soon as the server's next update arrives (or it refuses the action).
+  const [sentAt, setSentAt] = useState<number | null>(null);
+  const [rollSentAt, setRollSentAt] = useState<number | null>(null);
+  const busy = sentAt === view.version;
+  const rolling = rollSentAt === view.version;
+  const send = (action: Action) => {
+    const version = view.version;
+    setSentAt(version);
+    if (action.type === 'roll') setRollSentAt(version);
+    void api.act(action).then((ok) => {
+      if (ok) return;
+      setSentAt(null);
+      setRollSentAt(null);
+    });
+  };
 
   let waiting: string | null = null;
   if (view.auction) waiting = 'Auction in progress';
@@ -68,7 +84,13 @@ export function CenterPanel({ view }: { view: GameView }) {
           </div>
         ) : (
           <>
-            {dice ? (
+            <RecentLog view={view} />
+            {rolling ? (
+              <div className="flex items-center gap-[3.5cqw]" aria-label="Rolling the dice">
+                <RollingDie size="clamp(40px, 15cqw, 92px)" />
+                <RollingDie size="clamp(40px, 15cqw, 92px)" offset={3} />
+              </div>
+            ) : dice ? (
               // Keyed by the roll itself (not every state update), so the dice only tumble when someone rolls.
               <div className="flex items-center gap-[3.5cqw]">
                 <Die value={dice[0]} rollKey={`${view.turnNumber}-${view.turn.doublesCount}-a-${dice.join('')}`} size="clamp(40px, 15cqw, 92px)" />
@@ -99,17 +121,17 @@ export function CenterPanel({ view }: { view: GameView }) {
         {isMyTurn && !blocked && me && (
           <div className="flex flex-wrap items-center justify-center gap-2">
             {view.turn.stage === 'preRoll' && me.jailed && (
-              <Button variant="gold" icon={<DoorOpen size={16} />} disabled={availableCash(asState(view), me.id) < JAIL_FINE} onClick={() => void api.act({ type: 'payJailFine' })}>
+              <Button variant="gold" icon={<DoorOpen size={16} />} disabled={busy || availableCash(asState(view), me.id) < JAIL_FINE} onClick={() => send({ type: 'payJailFine' })}>
                 Pay {money(JAIL_FINE)}
               </Button>
             )}
             {view.turn.stage === 'preRoll' && (
-              <Button variant="primary" size="lg" icon={<Dices size={18} />} onClick={() => void api.act({ type: 'roll' })}>
+              <Button variant="primary" size="lg" icon={<Dices size={18} />} disabled={busy} onClick={() => send({ type: 'roll' })}>
                 {me.jailed ? 'Roll for doubles' : view.turn.doublesCount > 0 ? 'Roll again' : view.turn.luckyDice ? 'Roll (Lucky Dice)' : 'Roll dice'}
               </Button>
             )}
             {view.turn.stage === 'postRoll' && (
-              <Button variant="secondary" size="lg" icon={<SkipForward size={18} />} onClick={() => void api.act({ type: 'endTurn' })}>
+              <Button variant="secondary" size="lg" icon={<SkipForward size={18} />} disabled={busy} onClick={() => send({ type: 'endTurn' })}>
                 End turn
               </Button>
             )}
@@ -164,5 +186,34 @@ function AfkNotice({ view, timeLeft }: { view: GameView; timeLeft: number | null
         </Button>
       )}
     </div>
+  );
+}
+
+/** The last few things that happened, just above the dice. Newest at the bottom. */
+function RecentLog({ view }: { view: GameView }) {
+  const entries = view.log.filter((e) => e.kind !== 'system').slice(-3);
+  if (entries.length === 0) return null;
+  return (
+    <ol className="flex w-full max-w-[min(92%,460px)] flex-col items-center gap-0.5 text-[clamp(10px,1.25vw,13px)] leading-snug" aria-label="Latest moves">
+      {entries.map((e, i) => (
+        <li key={e.id} className={`animate-pop ${i === entries.length - 1 ? 'text-ink' : i === entries.length - 2 ? 'text-ink/60' : 'text-ink/35'}`}>
+          {e.text}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** A die that keeps tumbling with changing faces while we wait for the server's roll. */
+function RollingDie({ size, offset = 0 }: { size: string; offset?: number }) {
+  const [face, setFace] = useState(1 + offset);
+  useEffect(() => {
+    const timer = window.setInterval(() => setFace((f) => (f % 6) + 1), 90);
+    return () => window.clearInterval(timer);
+  }, []);
+  return (
+    <span className="motion-move inline-block animate-[dice-spin_0.45s_linear_infinite]">
+      <Die value={face} rollKey="rolling" size={size} />
+    </span>
   );
 }
