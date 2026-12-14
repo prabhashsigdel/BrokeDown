@@ -8,7 +8,7 @@ import { Logo } from '../ui/Logo';
 import { HowToPlayButton } from '../ui/HowToPlay';
 
 const FEATURES = [
-  { icon: Handshake, title: 'Lease & auction', text: 'Rent out your countries for steady cash, add a buy option, or auction land to the highest bidder.' },
+  { icon: Handshake, title: 'Lease & auction', text: 'Rent out your cities for steady cash, add a buy option, or auction land to the highest bidder.' },
   { icon: Ghost, title: 'Ghosts', text: "Going broke doesn't end your game. Come back as a ghost and haunt the leaders." },
   { icon: Newspaper, title: '45 world events', text: 'Market crashes, tourism booms, Olympics, trade wars, and choices that can make or break you.' },
   { icon: Bot, title: 'Bots optional', text: 'Play with friends, fill empty seats with bots, or both.' },
@@ -72,7 +72,7 @@ export function Home() {
             Bankrupt your friends.
           </h1>
           <p className="mt-6 max-w-2xl text-lg leading-relaxed text-muted xl:text-xl">
-            An online board game about countries, cash and bad decisions. Trade, lease, auction and sabotage your way to the top before the clock runs out.
+            An online board game about cities, cash and bad decisions. Trade, lease, auction and sabotage your way to the top before the clock runs out.
           </p>
         </section>
 

@@ -143,7 +143,7 @@ export function TradeModal({ view, initialWith, initialTile = null, prefill, onC
           <CashInput value={getCash} onChange={setGetCash} max={theirCash} />
         </div>
       </div>
-      <p className="mt-4 text-xs text-faint">Properties with buildings in their region, leased properties and properties being auctioned can't be traded.</p>
+      <p className="mt-4 text-xs text-faint">Properties with buildings in their country, leased properties and properties being auctioned can't be traded.</p>
     </Modal>
   );
 }
@@ -213,7 +213,7 @@ export function LeaseModal({ view, tile, onClose }: { view: GameView; tile: numb
           </label>
           {buyoutBlocker && (
             <p id="lease-buyout-blocker" className="mt-1 text-xs text-faint">
-              {buyoutBlocker}. A buy option can take a country out of its region, so the region can't have buildings while one exists.
+              {buyoutBlocker}. A buy option can take a city out of its country, so that country can't have buildings while one exists.
             </p>
           )}
           {withBuyout && (

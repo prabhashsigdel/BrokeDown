@@ -232,7 +232,7 @@ describe('leasing', () => {
       give(s, 'p1', [NEPAL, INDIA]);
       s.leases.push(optionLease('active', 100));
       s.tiles[NEPAL]!.leaseId = 'l1';
-      expect(actFail(s, 'p1', { type: 'build', tile: INDIA })).toMatch(/Nepal is leased with a buy option/);
+      expect(actFail(s, 'p1', { type: 'build', tile: INDIA })).toMatch(/Pokhara is leased with a buy option/);
     });
 
     it('still allows building elsewhere in the region when the lease has no buy option', () => {
@@ -255,7 +255,7 @@ describe('leasing', () => {
       const s = setupGame(2);
       give(s, 'p1', [NEPAL, INDIA]);
       s.tiles[INDIA]!.level = 1;
-      expect(actFail(s, 'p1', lease({ tile: NEPAL, rent: 6, rounds: 10, buyout: 100 }))).toMatch(/Demolish the buildings in this region/);
+      expect(actFail(s, 'p1', lease({ tile: NEPAL, rent: 6, rounds: 10, buyout: 100 }))).toMatch(/Demolish the buildings in this country/);
       // The same lease without a buy option is fine.
       expect(applyAction(s, 'p1', lease({ tile: NEPAL, rent: 6, rounds: 10, buyout: null }), T0).ok).toBe(true);
     });
@@ -342,14 +342,15 @@ describe('leasing', () => {
     expect(s.tiles[USA]?.leaseId).toBeNull();
   });
 
-  it('transfers the lease to the creditor when the owner goes bankrupt', () => {
+  it('ends the lease and returns the property to the bank when the owner goes bankrupt', () => {
     let s = setupGame(3);
     activeLease(s, null, 1);
     player(s, 'p1').cash = 0;
     s.debts.push({ id: 'dx', debtorId: 'p1', creditor: 'p3', amount: 999, reason: 'test' });
     s = act(s, 'p1', { type: 'declareBankruptcy' });
-    expect(s.tiles[USA]).toMatchObject({ owner: 'p3', leaseId: 'l1' });
-    expect(s.leases[0]?.ownerId).toBe('p3');
+    expect(s.tiles[USA]).toMatchObject({ owner: null, leaseId: null });
+    expect(s.leases).toHaveLength(0);
+    expect(player(s, 'p3').cash).toBe(1500 + 999);
   });
 });
 

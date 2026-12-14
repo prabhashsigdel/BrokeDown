@@ -1,31 +1,18 @@
 import { Sparkles } from 'lucide-react';
 import { useState } from 'react';
-import { CARDS, isOwnable, rentCollector, tileDef, type CardInstance, type GameView } from '@brokedown/shared';
+import { CARDS, cardPlayableNow, isOwnable, rentCollector, tileDef, type CardInstance, type GameView } from '@brokedown/shared';
 import { api } from '../net/store';
 import { Button } from '../ui/Button';
 import { Modal } from '../ui/Modal';
+import { CARD_STYLE } from './cardStyle';
 import { asState } from './helpers';
 import { ui } from './uiStore';
-
-const CARD_COLORS: Record<string, string> = {
-  teleport: '#38bdf8',
-  doubleRent: '#fbbf24',
-  sabotage: '#f43f5e',
-  luckyDice: '#22c55e',
-  lawyer: '#94a3b8',
-  steal: '#c084fc',
-  bargain: '#2dd4bf',
-  shield: '#60a5fa',
-  insurance: '#a3e635',
-  taxHaven: '#fb923c',
-};
 
 export function MyHand({ view }: { view: GameView }) {
   const me = view.players.find((p) => p.id === view.you);
   const [stealCard, setStealCard] = useState<CardInstance | null>(null);
   if (!me || me.status !== 'active') return null;
   const state = asState(view);
-  const myTurn = view.turn.playerId === me.id;
   const usedCard = view.turn.cardsPlayed.includes(me.id);
 
   const play = (card: CardInstance) => {
@@ -67,27 +54,35 @@ export function MyHand({ view }: { view: GameView }) {
       {me.cards.length === 0 ? (
         <div className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-xs text-faint">No cards. Pass Start or visit the Black Market to get some.</div>
       ) : (
-        <div className="grid grid-cols-3 gap-2">
+        <div className="flex flex-col gap-2">
           {me.cards.map((card) => {
             const def = CARDS[card.type];
-            const color = CARD_COLORS[card.type] ?? '#94a3b8';
+            const { color, icon: Icon } = CARD_STYLE[card.type];
             const reaction = def.timing === 'reaction';
+            const playable = cardPlayableNow(state, me.id, card.type);
             return (
-              <div key={card.id} className="group relative flex flex-col rounded-xl border bg-panel-2 p-2" style={{ borderColor: `${color}55` }}>
-                <div className="mb-1 h-1 rounded-full" style={{ background: color }} />
-                <div className="text-xs font-bold leading-tight" style={{ color }}>
-                  {def.name}
+              <div
+                key={card.id}
+                className={`relative flex items-center gap-3 rounded-xl border bg-panel-2 p-2.5 transition ${playable ? 'card-glow' : ''}`}
+                style={{ borderColor: playable ? color : `${color}55`, ['--glow' as string]: `${color}aa` }}
+              >
+                <div className="grid h-11 w-11 shrink-0 place-items-center rounded-lg" style={{ background: `${color}22`, color }}>
+                  <Icon size={24} strokeWidth={2.2} />
                 </div>
-                <div className="mt-1 line-clamp-3 flex-1 text-[10.5px] leading-snug text-muted" title={def.description}>
-                  {def.description}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 text-sm font-bold leading-tight" style={{ color }}>
+                    {def.name}
+                    {playable && <span className="rounded-full px-1.5 py-px text-[9px] font-bold uppercase tracking-wider text-black" style={{ background: color }}>Ready</span>}
+                  </div>
+                  <div className="mt-0.5 text-[11.5px] leading-snug text-muted">{def.description}</div>
                 </div>
                 {reaction ? (
-                  <div className="mt-1.5 rounded-md bg-white/5 py-1 text-center text-[10px] font-semibold text-faint">Auto when needed</div>
+                  <div className="shrink-0 rounded-md bg-white/5 px-2 py-1.5 text-center text-[10px] font-semibold leading-tight text-faint">Auto</div>
                 ) : (
                   <button
-                    disabled={!myTurn || usedCard || view.phase !== 'playing'}
+                    disabled={!playable || usedCard}
                     onClick={() => play(card)}
-                    className="mt-1.5 rounded-md py-1 text-[11px] font-bold text-black transition hover:brightness-110 disabled:opacity-30"
+                    className="shrink-0 rounded-lg px-3 py-2 text-xs font-bold text-black transition hover:brightness-110 disabled:opacity-30"
                     style={{ background: color }}
                   >
                     Play

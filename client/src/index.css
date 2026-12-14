@@ -32,6 +32,14 @@
   --animate-pulse-ring: pulse-ring 1.6s ease-out infinite;
 }
 
+/* A playable card breathes in its own colour (set as --glow on the element). */
+@keyframes card-glow {
+  0%, 100% { box-shadow: 0 0 0 1px var(--glow), 0 0 10px -2px var(--glow); }
+  50% { box-shadow: 0 0 0 1px var(--glow), 0 0 22px 2px var(--glow); }
+}
+.card-glow { animation: card-glow 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .card-glow { animation: none; box-shadow: 0 0 0 1px var(--glow), 0 0 14px var(--glow); } }
+
 @keyframes pop {
   from { transform: scale(0.92); opacity: 0; }
   to { transform: scale(1); opacity: 1; }

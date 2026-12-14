@@ -1,11 +1,12 @@
 import { Dices, DoorOpen, Hourglass, Newspaper, SkipForward, Timer, WifiOff } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { AFK_EXTENSION_MS, AFK_MAX_EXTENSIONS, JAIL_FINE, activeEffects, afkVoters, afkVotesNeeded, availableCash, isFinalRounds, type Action, type GameView } from '@brokedown/shared';
+import { AFK_EXTENSION_MS, AFK_MAX_EXTENSIONS, CARDS, JAIL_FINE, activeEffects, afkVoters, afkVotesNeeded, availableCash, isFinalRounds, type Action, type GameView } from '@brokedown/shared';
 import { api } from '../net/store';
 import { money } from '../lib/format';
 import { Button } from '../ui/Button';
 import { Logo } from '../ui/Logo';
 import { secondsLeft, useServerNow } from '../ui/useNow';
+import { CARD_STYLE } from './cardStyle';
 import { Die } from './Dice';
 import { asState, playerById } from './helpers';
 
@@ -21,6 +22,38 @@ function useNewsFlash(view: GameView) {
   return visibleSerial !== null && visibleSerial === serial ? view.news : null;
 }
 
+/** The card someone just played, shown for a few seconds. */
+function useCardFlash(view: GameView) {
+  const [visibleSerial, setVisibleSerial] = useState<number | null>(null);
+  const serial = view.cardFlash?.serial ?? null;
+  const first = useState(serial)[0];
+  useEffect(() => {
+    // Don't replay an old card when the page first loads.
+    if (serial === null || serial === first) return;
+    setVisibleSerial(serial);
+    const t = window.setTimeout(() => setVisibleSerial((s) => (s === serial ? null : s)), 4500);
+    return () => window.clearTimeout(t);
+  }, [serial, first]);
+  return visibleSerial !== null && visibleSerial === serial ? view.cardFlash : null;
+}
+
+function CardFlashView({ view, flash }: { view: GameView; flash: NonNullable<GameView['cardFlash']> }) {
+  const { color, icon: Icon } = CARD_STYLE[flash.card];
+  const who = playerById(view, flash.playerId);
+  return (
+    <div key={flash.serial} className="flex w-full max-w-[min(80%,300px)] animate-pop flex-col items-center gap-2 rounded-2xl border-2 bg-black/95 p-[5%] text-center" style={{ borderColor: color, boxShadow: `0 0 40px -6px ${color}` }}>
+      <div className="text-[clamp(9px,1.1vw,12px)] font-bold uppercase tracking-wider" style={{ color }}>
+        {flash.playerId === view.you ? 'You played' : `${who?.name ?? 'Someone'} played`}
+      </div>
+      <div className="grid h-[clamp(44px,8cqw,72px)] w-[clamp(44px,8cqw,72px)] place-items-center rounded-xl" style={{ background: `${color}22`, color }}>
+        <Icon size={36} strokeWidth={2.2} />
+      </div>
+      <div className="font-display text-[clamp(16px,2.4vw,26px)] font-bold leading-none" style={{ color }}>{CARDS[flash.card].name}</div>
+      <div className="text-[clamp(10px,1.35vw,14px)] leading-snug text-ink/85">{flash.text}</div>
+    </div>
+  );
+}
+
 export function CenterPanel({ view }: { view: GameView }) {
   const now = useServerNow(250, !!view.deadline);
   const me = playerById(view, view.you);
@@ -28,6 +61,7 @@ export function CenterPanel({ view }: { view: GameView }) {
   const isMyTurn = view.turn.playerId === view.you && me?.status === 'active';
   const blocked = !!view.pending || !!view.auction || view.debts.length > 0;
   const news = useNewsFlash(view);
+  const cardFlash = useCardFlash(view);
   const effects = activeEffects(asState(view)).filter((e) => !e.label.startsWith('Double Rent') && !e.label.startsWith('Haunted'));
   const final = isFinalRounds(asState(view));
   const dl = view.deadline;
@@ -82,6 +116,8 @@ export function CenterPanel({ view }: { view: GameView }) {
             <div className="font-display text-[clamp(13px,2vw,20px)] font-bold leading-tight">{news.title}</div>
             <div className="mt-1 text-[clamp(10px,1.35vw,14px)] leading-snug text-ink/85">{news.text}</div>
           </div>
+        ) : cardFlash ? (
+          <CardFlashView view={view} flash={cardFlash} />
         ) : (
           <>
             <RecentLog view={view} />

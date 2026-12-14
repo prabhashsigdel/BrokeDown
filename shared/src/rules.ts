@@ -18,7 +18,8 @@ import {
   isOwnable,
   tileDef,
 } from './board.js';
-import type { Effect, GameState, Lease, Player, PlayerId, TileState } from './types.js';
+import type { CardType, Effect, GameState, Lease, Player, PlayerId, TileState } from './types.js';
+import { CARDS } from './cards.js';
 
 import { GameError } from './errors.js';
 
@@ -201,7 +202,7 @@ export function buyOptionLeaseInGroup(state: GameState, index: number): Lease | 
 
 /** Why a lease on this property cannot include a buy option, or null if it can. */
 export function leaseBuyOptionBlocker(state: GameState, index: number): string | null {
-  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this region before offering a buy option';
+  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this country before offering a buy option';
   return null;
 }
 
@@ -228,22 +229,22 @@ export function buildBlocker(state: GameState, playerId: PlayerId, index: number
   if (tileDef(index).type !== 'country') return 'You can only build on countries';
   if (!ownsWholeGroup(state, playerId, index)) {
     const missing = groupOf(index).filter((i) => tileState(state, i).owner !== playerId).map((i) => tileDef(i).name);
-    return `You need the whole region to build: you're missing ${listNames(missing)}`;
+    return `You need the whole country to build: you're missing ${listNames(missing)}`;
   }
   const group = groupOf(index);
-  if (group.some((i) => tileState(state, i).mortgaged)) return 'Lift the mortgages in this region first';
+  if (group.some((i) => tileState(state, i).mortgaged)) return 'Lift the mortgages in this country first';
   const t = tileState(state, index);
   if (t.leaseId) return 'You cannot build on a leased property';
   const optionLease = buyOptionLeaseInGroup(state, index);
   if (optionLease) {
     const leased = tileDef(optionLease.tile).name;
     return optionLease.status === 'offered'
-      ? `Your lease offer on ${leased} has a buy option. Cancel it to build in this region`
-      : `${leased} is leased with a buy option. You can build in this region once the lease ends`;
+      ? `Your lease offer on ${leased} has a buy option. Cancel it to build in this country`
+      : `${leased} is leased with a buy option. You can build in this country once the lease ends`;
   }
   if (t.level >= MAX_LEVEL) return 'This property already has a hotel';
   const minLevel = Math.min(...group.map((i) => tileState(state, i).level));
-  if (t.level > minLevel) return 'Build evenly: upgrade the other properties in this region first';
+  if (t.level > minLevel) return 'Build evenly: upgrade the other properties in this country first';
   if (availableCash(state, playerId) < buildCost(state, index)) return 'Not enough cash';
   return null;
 }
@@ -266,7 +267,7 @@ export function mortgageBlocker(state: GameState, playerId: PlayerId, index: num
   if (t.mortgaged) return 'Already mortgaged';
   if (t.leaseId) return 'You cannot mortgage a leased property';
   if (hasLeaseOfferOnTile(state, index)) return 'Cancel the lease offer on this property first';
-  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this region first';
+  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this country first';
   if (isTileInAuction(state, index)) return 'This property is being auctioned';
   return null;
 }
@@ -287,7 +288,7 @@ export function transferBlocker(state: GameState, playerId: PlayerId, index: num
   const t = tileState(state, index);
   if (t.leaseId) return 'You cannot sell a leased property';
   if (hasLeaseOfferOnTile(state, index)) return 'Cancel the lease offer on this property first';
-  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this region first';
+  if (groupHasBuildings(state, index)) return 'Demolish the buildings in this country first';
   if (isTileInAuction(state, index)) return 'This property is being auctioned';
   return null;
 }
@@ -351,4 +352,36 @@ export function isFinalRounds(state: GameState): boolean {
 
 export function totalOwnableTiles(): number {
   return BOARD.filter((t) => isOwnable(t.index)).length;
+}
+
+/**
+ * Whether a player could play this card right now (ignoring which target they pick).
+ * Used by the UI to light up playable cards; the engine still checks everything.
+ */
+export function cardPlayableNow(state: GameState, playerId: PlayerId, card: CardType): boolean {
+  const me = findPlayer(state, playerId);
+  if (!me || !isActive(me) || CARDS[card].timing !== 'active') return false;
+  if (state.phase !== 'playing' || state.turn.playerId !== playerId) return false;
+  if (state.turn.cardsPlayed.includes(playerId) || state.auction) return false;
+  const preRoll = state.turn.stage === 'preRoll';
+  const pending = state.pending;
+  switch (card) {
+    case 'teleport':
+      return preRoll && !me.jailed;
+    case 'luckyDice':
+      return preRoll && !me.jailed && !state.turn.luckyDice;
+    case 'lawyer':
+      return preRoll && me.jailed;
+    case 'doubleRent':
+      return !pending && BOARD.some((t) => isOwnable(t.index) && rentCollector(state, t.index) === playerId);
+    case 'sabotage':
+      return !pending && state.tiles.some((t, i) => tileDef(i).type === 'country' && !!t.owner && t.owner !== playerId && t.level > 0);
+    case 'steal':
+      // Client views hide other hands but keep a cardCount.
+      return !pending && state.players.some((p) => p.id !== playerId && isActive(p) && ((p as { cardCount?: number }).cardCount ?? p.cards.length) > 0);
+    case 'bargain':
+      return pending?.kind === 'buy' && pending.playerId === playerId && availableCash(state, playerId) >= Math.floor((tileDef(pending.tile).price ?? 0) / 2);
+    default:
+      return false;
+  }
 }

@@ -5,14 +5,14 @@
 export type PlayerId = string;
 
 export type RegionId =
-  | 'andes'
-  | 'eastAfrica'
-  | 'southAsia'
-  | 'southeastAsia'
-  | 'mediterranean'
-  | 'nordics'
-  | 'eastAsia'
-  | 'northAmerica';
+  | 'nepal'
+  | 'thailand'
+  | 'japan'
+  | 'uk'
+  | 'italy'
+  | 'india'
+  | 'brazil'
+  | 'usa';
 
 export type TileType =
   | 'start'
@@ -141,7 +141,7 @@ export type EffectKind = 'rentMult' | 'salaryMult' | 'buildCostMult' | 'taxWaive
 export interface Effect {
   id: string;
   kind: EffectKind;
-  /** Short label shown in the UI, e.g. "Tourism boom: Nordics". */
+  /** Short label shown in the UI, e.g. "Tourism boom: Japan". */
   label: string;
   scope?: RentScope;
   mult?: number;
@@ -269,6 +269,14 @@ export interface NewsFlash {
   serial: number;
 }
 
+/** The last ability card someone played, shown big on the board for everyone. */
+export interface CardFlash {
+  card: CardType;
+  playerId: PlayerId;
+  text: string;
+  serial: number;
+}
+
 export interface Deadline {
   at: number;
   playerId: PlayerId;
@@ -309,6 +317,7 @@ export interface GameState {
   stock: StockState;
   eventDeck: string[];
   news: NewsFlash | null;
+  cardFlash: CardFlash | null;
   log: LogEntry[];
   deadline: Deadline | null;
   winnerId: PlayerId | null;

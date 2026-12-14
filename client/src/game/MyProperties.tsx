@@ -33,7 +33,7 @@ export function MyProperties({ view }: { view: GameView }) {
         <Landmark size={13} /> Your properties
       </h2>
       {owned.length === 0 ? (
-        <p className="text-sm leading-snug text-faint">Nothing yet. Land on a country nobody owns to buy it.</p>
+        <p className="text-sm leading-snug text-faint">Nothing yet. Land on a city nobody owns to buy it.</p>
       ) : (
         <div className="-mr-1 min-h-0 space-y-2.5 overflow-y-auto pr-1">
           {owned.map((g) => {

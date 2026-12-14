@@ -202,7 +202,7 @@ describe('building', () => {
   it('needs the whole region, builds evenly, and stops at a hotel', () => {
     let s = setupGame();
     give(s, 'p1', [ETHIOPIA, TANZANIA]);
-    expect(actFail(s, 'p1', { type: 'build', tile: ETHIOPIA })).toMatch(/whole region/);
+    expect(actFail(s, 'p1', { type: 'build', tile: ETHIOPIA })).toMatch(/whole country/);
     give(s, 'p1', [KENYA]);
     s = act(s, 'p1', { type: 'build', tile: ETHIOPIA });
     expect(s.tiles[ETHIOPIA]?.level).toBe(1);
@@ -301,7 +301,7 @@ describe('debt and bankruptcy', () => {
     expect(player(s, 'p1').cash).toBe(1520);
   });
 
-  it('hands everything to the creditor on bankruptcy and turns the debtor into a ghost', () => {
+  it('has the bank pay the creditor and take the properties on bankruptcy, turning the debtor into a ghost', () => {
     let s = setupGame(3);
     give(s, 'p2', [NEPAL, INDIA]);
     give(s, 'p1', [ETHIOPIA, TANZANIA, KENYA, AIRPORT_B]);
@@ -313,6 +313,7 @@ describe('debt and bankruptcy', () => {
     player(s, 'p1').shares = 2;
     forceDice(s, 1, 2);
     s = act(s, 'p1', { type: 'roll' });
+    const owed = s.debts[0]!.amount;
     expect(actFail(s, 'p3', { type: 'declareBankruptcy' })).toMatch(/while in debt/);
     s = act(s, 'p1', { type: 'declareBankruptcy' });
     const p1 = player(s, 'p1');
@@ -320,13 +321,26 @@ describe('debt and bankruptcy', () => {
     expect(p1.cash).toBe(0);
     expect(p1.bankruptOrder).toBe(1);
     expect(p1.ghost?.readyRound).toBe(s.round + 1);
-    // Buildings were sold at 60% (3 x $30) and shares at market price before handing over.
-    expect(player(s, 'p2').cash).toBe(1500 + 3 + 90 + 2 * s.stock.price);
-    for (const t of [ETHIOPIA, TANZANIA, KENYA]) expect(s.tiles[t]).toMatchObject({ owner: 'p2', level: 0 });
-    expect(s.tiles[AIRPORT_B]).toMatchObject({ owner: 'p2', mortgaged: true });
+    // The bank pays exactly what was owed; the debtor's assets go to the bank.
+    expect(player(s, 'p2').cash).toBe(1500 + owed);
+    for (const t of [ETHIOPIA, TANZANIA, KENYA, AIRPORT_B]) {
+      expect(s.tiles[t]).toEqual({ owner: null, level: 0, mortgaged: false, leaseId: null });
+    }
     expect(s.debts).toHaveLength(0);
     expect(s.turn.playerId).toBe('p2');
     expect(s.phase).toBe('playing');
+  });
+
+  it('pays every player creditor in full when bankrupt with several debts', () => {
+    let s = setupGame(3);
+    player(s, 'p1').cash = 0;
+    s.debts.push({ id: 'da', debtorId: 'p1', creditor: 'p2', amount: 300, reason: 'test' });
+    s.debts.push({ id: 'db', debtorId: 'p1', creditor: 'p3', amount: 120, reason: 'test' });
+    s.debts.push({ id: 'dc', debtorId: 'p1', creditor: 'bank', amount: 50, reason: 'test' });
+    s = act(s, 'p1', { type: 'declareBankruptcy' });
+    expect(player(s, 'p2').cash).toBe(1800);
+    expect(player(s, 'p3').cash).toBe(1620);
+    expect(s.debts).toHaveLength(0);
   });
 
   it('returns property to the bank when bankrupt to the bank', () => {

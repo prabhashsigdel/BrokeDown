@@ -112,7 +112,7 @@ export function PropertyModal({ view, tile, onClose }: { view: GameView; tile: n
     <Modal title={title} onClose={onClose} accent={region?.color ?? (def.type === 'airport' ? '#cbd5e1' : '#fbbf24')}>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span className="text-muted">{region ? `${region.name} region` : def.type === 'airport' ? 'Airport' : 'Energy company'}</span>
+          <span className="text-muted">{region ? region.name : def.type === 'airport' ? 'Airport' : 'Energy company'}</span>
           {owner ? (
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <span className="h-2.5 w-2.5 rounded-full" style={{ background: owner.color }} /> Owned by {owner.id === view.you ? 'you' : owner.name}
@@ -148,7 +148,7 @@ export function PropertyModal({ view, tile, onClose }: { view: GameView; tile: n
                       <td className="px-3 py-1.5 text-muted">{label}</td>
                       <td className="px-3 py-1.5 text-right font-semibold tabular">
                         {money(r)}
-                        {lvl === 0 && <span className="ml-1 text-xs font-normal text-faint">(×2 with full region)</span>}
+                        {lvl === 0 && <span className="ml-1 text-xs font-normal text-faint">(×2 with the whole country)</span>}
                       </td>
                     </tr>
                   );

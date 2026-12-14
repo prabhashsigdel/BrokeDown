@@ -180,6 +180,7 @@ export function createGame(opts: CreateGameOptions): GameState {
     stock: { price: STOCK_START_PRICE, history: [STOCK_START_PRICE], crashRound: null },
     eventDeck: [],
     news: null,
+    cardFlash: null,
     log: [],
     deadline: null,
     winnerId: null,
@@ -362,8 +363,13 @@ function dispatch(g: Ctx, actor: Player, action: Action): void {
       return closePending(g, actor, 'stock');
     case 'chooseDice':
       return chooseDice(g, actor, action.index);
-    case 'reactionRespond':
-      return reactionRespond(g, actor, action.use);
+    case 'reactionRespond': {
+      const pend = g.s.pending;
+      const card = pend?.kind === 'reaction' && pend.playerId === actor.id ? pend.card : null;
+      reactionRespond(g, actor, action.use);
+      if (card && action.use) flashCard(g, actor, card);
+      return;
+    }
     case 'leaseBuyoutRespond':
       return leaseBuyoutRespond(g, actor, action.buy);
     case 'build':
@@ -394,8 +400,12 @@ function dispatch(g: Ctx, actor: Player, action: Action): void {
       return cancelLeaseOffer(g, actor, action.leaseId);
     case 'terminateLease':
       return terminateLease(g, actor, action.leaseId);
-    case 'playCard':
-      return playCard(g, actor, action.cardId, action.target);
+    case 'playCard': {
+      const type = actor.cards.find((c) => c.id === action.cardId)?.type;
+      playCard(g, actor, action.cardId, action.target);
+      if (type) flashCard(g, actor, type);
+      return;
+    }
     case 'declareBankruptcy':
       return declareBankruptcy(g, actor);
     default: {
@@ -1302,6 +1312,12 @@ function stockSell(g: Ctx, actor: Player, shares: number): void {
   log(g, `${actor.name} sold ${shares} share${shares === 1 ? '' : 's'} for ${money(value)}.`, 'money');
 }
 
+/** Show the card just played to everyone, with the log line it produced. */
+function flashCard(g: Ctx, actor: Player, card: CardType): void {
+  const text = g.s.log[g.s.log.length - 1]?.text ?? `${actor.name} played ${CARDS[card].name}.`;
+  g.s.cardFlash = { card, playerId: actor.id, text, serial: (g.s.cardFlash?.serial ?? 0) + 1 };
+}
+
 function reactionRespond(g: Ctx, actor: Player, use: boolean): void {
   const p = g.s.pending;
   if (!p || p.kind !== 'reaction' || p.playerId !== actor.id) fail('Nothing to react to');
@@ -1597,20 +1613,26 @@ function ghostAction(g: Ctx, actor: Player, action: Extract<Action, { type: 'gho
 function declareBankruptcy(g: Ctx, actor: Player): void {
   const debts = g.s.debts.filter((d) => d.debtorId === actor.id);
   if (debts.length === 0) fail('You can only declare bankruptcy while in debt');
-  goBankrupt(g, actor, (debts[0] as Debt).creditor);
+  goBankrupt(g, actor);
 }
 
-/** Leaving mid-game: everything goes back to the bank. */
 /** A player who leaves (or is voted out) mid-game: their assets go to the bank and they don't come back as a ghost. */
 function forfeit(g: Ctx, p: Player): void {
-  goBankrupt(g, p, 'bank', true);
+  goBankrupt(g, p, true);
 }
 
-function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor, leaving = false): void {
-  let creditor: Creditor = creditorIn;
-  if (creditor !== 'bank' && !isActive(findPlayer(g.s, creditor))) creditor = 'bank';
-  const creditorPlayer = creditor === 'bank' ? null : getPlayer(g.s, creditor);
-
+/**
+ * Everything the bankrupt player owns goes to the bank. In return the bank pays
+ * every active player they owed the full amount of that debt.
+ */
+function goBankrupt(g: Ctx, p: Player, leaving = false): void {
+  for (const debt of g.s.debts) {
+    if (debt.debtorId !== p.id || debt.creditor === 'bank') continue;
+    const creditor = findPlayer(g.s, debt.creditor);
+    if (!creditor || !isActive(creditor)) continue;
+    creditor.cash += debt.amount;
+    log(g, `The bank pays ${creditor.name} the ${money(debt.amount)} ${p.name} owed them (${debt.reason}).`, 'money');
+  }
   g.s.debts = g.s.debts.filter((d) => d.debtorId !== p.id);
   g.s.trades = g.s.trades.filter((t) => t.fromId !== p.id && t.toId !== p.id);
 
@@ -1626,12 +1648,7 @@ function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor, leaving = false): v
       if (lease.ownerId === p.id || lease.tenantId === p.id) g.s.leases = g.s.leases.filter((l) => l.id !== lease.id);
       continue;
     }
-    if (lease.tenantId === p.id) {
-      endLease(g, lease);
-    } else if (lease.ownerId === p.id) {
-      if (creditorPlayer && creditorPlayer.id !== lease.tenantId) lease.ownerId = creditorPlayer.id;
-      else endLease(g, lease);
-    }
+    if (lease.tenantId === p.id || lease.ownerId === p.id) endLease(g, lease);
   }
 
   // Sell buildings and shares back to the bank.
@@ -1646,16 +1663,11 @@ function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor, leaving = false): v
 
   g.s.tiles.forEach((t) => {
     if (t.owner !== p.id) return;
-    if (creditorPlayer) {
-      t.owner = creditorPlayer.id;
-    } else {
-      t.owner = null;
-      t.mortgaged = false;
-      t.level = 0;
-      t.leaseId = null;
-    }
+    t.owner = null;
+    t.mortgaged = false;
+    t.level = 0;
+    t.leaseId = null;
   });
-  if (creditorPlayer) creditorPlayer.cash += Math.max(0, p.cash);
   p.cash = 0;
   p.cards = [];
   p.jailed = false;
@@ -1670,7 +1682,7 @@ function goBankrupt(g: Ctx, p: Player, creditorIn: Creditor, leaving = false): v
   if (pend && pendingInvolves(pend, p.id)) g.s.pending = null;
 
   if (leaving) log(g, `${p.name}'s properties go back to the bank.`, 'danger');
-  else log(g, `💀 ${p.name} is bankrupt${creditorPlayer ? `. ${creditorPlayer.name} takes their assets` : ''}. They return as a ghost!`, 'danger');
+  else log(g, `💀 ${p.name} is bankrupt. Their properties go back to the bank. They return as a ghost!`, 'danger');
 }
 
 function pendingInvolves(p: Pending, playerId: PlayerId): boolean {

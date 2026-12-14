@@ -7,7 +7,7 @@ function roundTo(value: number, step: number): number {
 }
 
 /**
- * Rent table for a country with the given price:
+ * Rent table for a city with the given price:
  * [base, 1 house, 2 houses, 3 houses, 4 houses, hotel].
  *
  * Tuned with bot simulations (see shared/test/simulation.test.ts) so that a
@@ -39,45 +39,45 @@ export const ENERGY_MULTIPLIERS = [5, 12] as const;
 
 export const BOARD: TileDef[] = [
   { index: 0, type: 'start', name: 'Start' },
-  country(1, 'Nepal', 'np', 'southAsia', 60, 50),
+  country(1, 'Pokhara', 'np', 'nepal', 60, 50),
   { index: 2, type: 'news', name: 'World News' },
-  country(3, 'India', 'in', 'southAsia', 70, 50),
+  country(3, 'Kathmandu', 'np', 'nepal', 70, 50),
   { index: 4, type: 'tax', name: 'Income Tax', taxAmount: 150 },
   { index: 5, type: 'airport', name: 'Equator Airport', price: AIRPORT_PRICE },
-  country(6, 'Indonesia', 'id', 'southeastAsia', 180, 100),
+  country(6, 'Chiang Mai', 'th', 'thailand', 180, 100),
   { index: 7, type: 'blackMarket', name: 'Black Market' },
-  country(8, 'Thailand', 'th', 'southeastAsia', 190, 100),
-  country(9, 'Vietnam', 'vn', 'southeastAsia', 210, 100),
+  country(8, 'Phuket', 'th', 'thailand', 190, 100),
+  country(9, 'Bangkok', 'th', 'thailand', 210, 100),
   { index: 10, type: 'detained', name: 'Detained' },
-  country(11, 'South Korea', 'kr', 'eastAsia', 260, 150),
+  country(11, 'Kyoto', 'jp', 'japan', 260, 150),
   { index: 12, type: 'energy', name: 'Solar Farm', price: ENERGY_PRICE },
-  country(13, 'Japan', 'jp', 'eastAsia', 270, 150),
-  country(14, 'China', 'cn', 'eastAsia', 290, 150),
+  country(13, 'Osaka', 'jp', 'japan', 270, 150),
+  country(14, 'Tokyo', 'jp', 'japan', 290, 150),
   { index: 15, type: 'airport', name: 'Silk Road Airport', price: AIRPORT_PRICE },
-  country(16, 'Denmark', 'dk', 'nordics', 300, 200),
+  country(16, 'Manchester', 'gb', 'uk', 300, 200),
   { index: 17, type: 'news', name: 'World News' },
-  country(18, 'Sweden', 'se', 'nordics', 310, 200),
-  country(19, 'Norway', 'no', 'nordics', 330, 200),
+  country(18, 'Edinburgh', 'gb', 'uk', 310, 200),
+  country(19, 'London', 'gb', 'uk', 330, 200),
   { index: 20, type: 'summit', name: 'World Summit' },
-  country(21, 'Greece', 'gr', 'mediterranean', 220, 150),
+  country(21, 'Naples', 'it', 'italy', 220, 150),
   { index: 22, type: 'casino', name: 'Casino' },
-  country(23, 'Spain', 'es', 'mediterranean', 230, 150),
-  country(24, 'Italy', 'it', 'mediterranean', 250, 150),
+  country(23, 'Milan', 'it', 'italy', 230, 150),
+  country(24, 'Rome', 'it', 'italy', 250, 150),
   { index: 25, type: 'airport', name: 'Polar Airport', price: AIRPORT_PRICE },
-  country(26, 'Ethiopia', 'et', 'eastAfrica', 100, 50),
-  country(27, 'Tanzania', 'tz', 'eastAfrica', 110, 50),
+  country(26, 'Jaipur', 'in', 'india', 100, 50),
+  country(27, 'Delhi', 'in', 'india', 110, 50),
   { index: 28, type: 'energy', name: 'Oil Rig', price: ENERGY_PRICE },
-  country(29, 'Kenya', 'ke', 'eastAfrica', 120, 50),
+  country(29, 'Mumbai', 'in', 'india', 120, 50),
   { index: 30, type: 'deported', name: 'Deported' },
-  country(31, 'Peru', 'pe', 'andes', 140, 100),
-  country(32, 'Colombia', 'co', 'andes', 150, 100),
+  country(31, 'Salvador', 'br', 'brazil', 140, 100),
+  country(32, 'Rio', 'br', 'brazil', 150, 100),
   { index: 33, type: 'stock', name: 'Stock Exchange' },
-  country(34, 'Chile', 'cl', 'andes', 170, 100),
+  country(34, 'São Paulo', 'br', 'brazil', 170, 100),
   { index: 35, type: 'airport', name: 'Atlantic Airport', price: AIRPORT_PRICE },
   { index: 36, type: 'news', name: 'World News' },
-  country(37, 'Canada', 'ca', 'northAmerica', 360, 200),
+  country(37, 'Los Angeles', 'us', 'usa', 360, 250),
   { index: 38, type: 'tax', name: 'Luxury Tax', taxAmount: 100 },
-  country(39, 'USA', 'us', 'northAmerica', 400, 200),
+  country(39, 'New York', 'us', 'usa', 400, 250),
 ];
 
 export const BOARD_SIZE = BOARD.length;
@@ -86,14 +86,14 @@ export const DETAINED_INDEX = 10;
 export const DEPORTED_INDEX = 30;
 
 export const REGIONS: Record<RegionId, RegionDef> = {
-  southAsia: { id: 'southAsia', name: 'South Asia', color: '#d6489b', tiles: [1, 3] },
-  southeastAsia: { id: 'southeastAsia', name: 'Southeast Asia', color: '#f28c28', tiles: [6, 8, 9] },
-  eastAsia: { id: 'eastAsia', name: 'East Asia', color: '#33a852', tiles: [11, 13, 14] },
-  nordics: { id: 'nordics', name: 'Nordics', color: '#e8c234', tiles: [16, 18, 19] },
-  mediterranean: { id: 'mediterranean', name: 'Mediterranean', color: '#e04545', tiles: [21, 23, 24] },
-  eastAfrica: { id: 'eastAfrica', name: 'East Africa', color: '#3fb5c9', tiles: [26, 27, 29] },
-  andes: { id: 'andes', name: 'Andes', color: '#8d5a3b', tiles: [31, 32, 34] },
-  northAmerica: { id: 'northAmerica', name: 'North America', color: '#3a63d6', tiles: [37, 39] },
+  nepal: { id: 'nepal', name: 'Nepal', color: '#d6489b', tiles: [1, 3] },
+  thailand: { id: 'thailand', name: 'Thailand', color: '#f28c28', tiles: [6, 8, 9] },
+  japan: { id: 'japan', name: 'Japan', color: '#33a852', tiles: [11, 13, 14] },
+  uk: { id: 'uk', name: 'United Kingdom', color: '#e8c234', tiles: [16, 18, 19] },
+  italy: { id: 'italy', name: 'Italy', color: '#e04545', tiles: [21, 23, 24] },
+  india: { id: 'india', name: 'India', color: '#3fb5c9', tiles: [26, 27, 29] },
+  brazil: { id: 'brazil', name: 'Brazil', color: '#8d5a3b', tiles: [31, 32, 34] },
+  usa: { id: 'usa', name: 'USA', color: '#3a63d6', tiles: [37, 39] },
 };
 
 export const REGION_IDS = Object.keys(REGIONS) as RegionId[];

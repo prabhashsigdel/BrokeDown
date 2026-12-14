@@ -53,7 +53,7 @@ export function DebtBar({ view }: { view: GameView }) {
           }
         >
           <p className="text-sm leading-relaxed">
-            Everything you own goes to {creditor}. Your buildings and shares are sold first. You'll come back as a <span className="font-semibold text-ghost">ghost</span> and can still haunt, nudge and curse players.
+            Everything you own goes to the bank{creditor !== 'the bank' ? `, and the bank pays ${creditor} what you owe them` : ''}. Your buildings and shares are sold first. You'll come back as a <span className="font-semibold text-ghost">ghost</span> and can still haunt, nudge and curse players.
           </p>
         </Modal>
       )}

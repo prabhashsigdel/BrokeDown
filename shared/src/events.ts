@@ -129,15 +129,15 @@ export const EVENTS: WorldEvent[] = [
   {
     id: 'remoteJob',
     title: 'Remote Job Payday',
-    text: 'Your remote job pays a bonus for every country you work from.',
+    text: 'Your remote job pays a bonus for every city you work from.',
     category: 'personal',
     weight: 1,
     apply: (api) => {
       const countries = propertiesOf(api.state, api.player.id).filter((i) => tileDef(i).type === 'country').length;
       const amount = Math.min(300, countries * 50);
-      if (amount === 0) return `${api.player.name} owns no countries, so there's no remote-work bonus. Ouch.`;
+      if (amount === 0) return `${api.player.name} owns no cities, so there's no remote-work bonus. Ouch.`;
       api.gain(api.player.id, amount, 'remote job');
-      return `${api.player.name} collects ${money(50)} for each of their ${countries} countries: ${money(amount)}.`;
+      return `${api.player.name} collects ${money(50)} for each of their ${countries} cities: ${money(amount)}.`;
     },
   },
   {
@@ -497,7 +497,7 @@ export const EVENTS: WorldEvent[] = [
   {
     id: 'tourismBoom',
     title: 'Tourism Boom',
-    text: 'Tourists are flooding into one region.',
+    text: 'Tourists are flooding into one country.',
     category: 'global',
     weight: 1,
     apply: (api) => {
@@ -521,7 +521,7 @@ export const EVENTS: WorldEvent[] = [
   {
     id: 'tradeWar',
     title: 'Trade War',
-    text: 'Two regions slap tariffs on each other.',
+    text: 'Two countries slap tariffs on each other.',
     category: 'global',
     weight: 1,
     apply: (api) => {
